@@ -35,7 +35,11 @@ create table if not exists public.memory_board_posts (
 create index if not exists idx_board_updated
   on public.memory_board_posts (updated_at desc);
 
--- 3. Row Level Security (RLS)
+-- 3. Row Level Security (RLS) & Privileges
+grant usage on schema public to anon, authenticated;
+grant select on public.players, public.memory_board_posts to anon, authenticated;
+grant insert, update, delete on public.players, public.memory_board_posts to authenticated;
+
 alter table public.players enable row level security;
 alter table public.memory_board_posts enable row level security;
 

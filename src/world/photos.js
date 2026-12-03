@@ -4,6 +4,7 @@
 import { formatThaiDate, todayIso } from './storage.js';
 
 export const MAX_PHOTOS = 6;
+export const MAX_BOARD_PHOTOS = 1;
 export const PHOTOS_INDEX_KEY = 'cw.v1.photos';
 export const PHOTO_KEY_PREFIX = 'cw.v1.photo.';
 const SCHEMA_VERSION = 1;
@@ -65,7 +66,7 @@ export function createPhotoStorage(store = null) {
         }
       }
       if (Array.isArray(index.board)) {
-        boardIds = index.board.filter((id) => typeof id === 'string' && seen.has(id)).slice(0, MAX_PHOTOS);
+        boardIds = index.board.filter((id) => typeof id === 'string' && seen.has(id)).slice(0, MAX_BOARD_PHOTOS);
       }
     }
   }
@@ -94,6 +95,7 @@ export function createPhotoStorage(store = null) {
   return {
     get count() { return ids.length; },
     get max() { return MAX_PHOTOS; },
+    get boardMax() { return MAX_BOARD_PHOTOS; },
     get isFull() { return ids.length >= MAX_PHOTOS; },
     list() {
       return ids.map((id) => formatRecord(cache.get(id)));
@@ -118,7 +120,7 @@ export function createPhotoStorage(store = null) {
       return boardIds.includes(id);
     },
     addToBoard(id) {
-      if (!cache.has(id) || boardIds.includes(id) || boardIds.length >= MAX_PHOTOS) return false;
+      if (!cache.has(id) || boardIds.includes(id) || boardIds.length >= MAX_BOARD_PHOTOS) return false;
       const nextBoard = [...boardIds, id];
       if (backend && !saveIndex(ids, nextBoard)) return false;
       boardIds = nextBoard;

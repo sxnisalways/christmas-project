@@ -66,7 +66,7 @@ export function createMemoryBoard(root, {
   function render() {
     if (!photos || !grid) return;
     const items = photos.boardList();
-    if (heading) heading.textContent = `รูปของฉัน (${items.length}/${photos.max})`;
+    if (heading) heading.textContent = `รูปของฉัน (${items.length}/${photos.boardMax})`;
     grid.textContent = '';
 
     for (const item of items) {
@@ -92,7 +92,7 @@ export function createMemoryBoard(root, {
       grid.append(wrap);
     }
 
-    if (items.length < photos.max) {
+    if (items.length < photos.boardMax) {
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'board-add';

@@ -102,7 +102,15 @@ function start() {
   let lastTime = 0;
 
   // Tappable places in the village, found by their scene object.
-  const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'));
+  let gallery = null;
+  const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'), {
+    pickerRoot: document.getElementById('board-picker'),
+    photos,
+    onViewPhoto: (id) => { if (gallery) gallery.openViewer(id); },
+  });
+  const pickerCloseCanvas = document.querySelector('#board-picker .card-x canvas[data-icon]');
+  if (pickerCloseCanvas) paintIcon(pickerCloseCanvas, 'close', 3);
+
   const bedroom = createBedroom(document.getElementById('bedroom'), scene.player, {
     calm,
     onOutfitChange(look) {
@@ -118,7 +126,7 @@ function start() {
   const closeup = createCloseup(document.getElementById('closeup'), { still: calm });
 
   let profileCard = null;
-  const gallery = createGallery({
+  gallery = createGallery({
     galleryRoot: document.getElementById('gallery-modal'),
     viewerRoot: document.getElementById('photo-viewer'),
     confirmRoot: document.getElementById('delete-confirm'),
@@ -127,6 +135,7 @@ function start() {
     onSavePhoto: (photo) => exportMemoryCardPng(photo),
     onChange() {
       if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
+      if (memoryBoard.isOpen) memoryBoard.render();
     },
   });
   // Paint the gallery modal's close icon canvas.

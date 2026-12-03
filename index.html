@@ -99,10 +99,23 @@
         <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
       </header>
       <div class="memory-scroll" tabindex="0" lang="th">
-        <p class="memory-note">ความทรงจำและคำอวยพร (ข้อความตัวอย่าง)</p>
-        <ul></ul>
+        <p class="board-heading">รูปของฉัน (0/6)</p>
+        <div class="board-grid"></div>
       </div>
       <footer><button type="button" class="memory-done" data-close lang="th">ปิดหน้าต่าง</button></footer>
+    </section>
+  </div>
+
+  <div id="board-picker" class="modal" lang="th" hidden>
+    <section class="card gallery-card" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      <div class="gallery-in" tabindex="0">
+        <header class="gallery-head">
+          <h2 id="picker-title">เลือกรูปขึ้นบอร์ด</h2>
+        </header>
+        <div class="gallery-grid picker-grid"></div>
+        <p class="gallery-note picker-note">แตะรูปที่ต้องการเพิ่ม</p>
+      </div>
+      <button type="button" class="card-x" data-close aria-label="ปิดหน้าต่าง"><canvas data-icon="close" data-scale="3" aria-hidden="true"></canvas></button>
     </section>
   </div>
 

@@ -108,6 +108,29 @@ export function createPhotoStorage(store = null) {
     get boardIds() {
       return [...boardIds];
     },
+    get boardCount() {
+      return boardIds.length;
+    },
+    boardList() {
+      return boardIds.map((id) => formatRecord(cache.get(id))).filter(Boolean);
+    },
+    isOnBoard(id) {
+      return boardIds.includes(id);
+    },
+    addToBoard(id) {
+      if (!cache.has(id) || boardIds.includes(id) || boardIds.length >= MAX_PHOTOS) return false;
+      const nextBoard = [...boardIds, id];
+      if (backend && !saveIndex(ids, nextBoard)) return false;
+      boardIds = nextBoard;
+      return true;
+    },
+    removeFromBoard(id) {
+      if (!boardIds.includes(id)) return false;
+      const nextBoard = boardIds.filter((x) => x !== id);
+      if (backend) saveIndex(ids, nextBoard);
+      boardIds = nextBoard;
+      return true;
+    },
     // Returns { ok: true, photo } or { ok: false, reason: 'full' | 'quota' | 'unavailable' }.
     // Never deletes an old photo to make room.
     add({ dataUrl, width, height, name, date = todayIso() }) {

@@ -1042,3 +1042,92 @@ html, body {
   .gallery-in { padding: 10px; gap: 8px; }
   .gallery-empty { min-height: 92px; }
 }
+
+/* Phase 2 Step 5: Memory Board "My Photos" grid and picker */
+#board-picker { z-index: 13; }
+.board-heading {
+  margin-bottom: 10px;
+  text-align: center;
+  font: 700 15px/1.3 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.board-item {
+  position: relative;
+  display: flex;
+}
+.board-card {
+  width: 100%;
+  padding: 4px;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-y;
+  box-shadow: 3px 4px 0 rgba(8, 6, 30, 0.45);
+}
+.board-card .mcard-in { padding: 4px 4px 6px; }
+.board-card .mcard-photo { aspect-ratio: 4 / 3; }
+.board-card .mcard-photo img { width: 100%; height: 100%; object-fit: cover; }
+.board-card .mcard-cap { flex-direction: column; align-items: center; gap: 1px; margin-top: 5px; text-align: center; }
+.board-card .mcard-name { max-width: 100%; font-size: 12.5px; }
+.board-card .mcard-date { font-size: 11px; }
+.memory-window .board-card {
+  background: repeating-linear-gradient(135deg, #d23f4c 0 7px, #f4ecff 7px 14px);
+  color: #241639;
+  font-family: system-ui, -apple-system, sans-serif;
+  box-shadow: 3px 4px 0 rgba(8, 6, 30, 0.45);
+}
+.memory-window .board-card:active { transform: none; box-shadow: 3px 4px 0 rgba(8, 6, 30, 0.45); }
+.memory-window .board-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.memory-window .board-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 132px;
+  padding: 12px 8px;
+  font: 700 14px/1.3 system-ui, -apple-system, sans-serif;
+  color: #dfe8ff;
+  background: rgba(13, 16, 69, 0.45);
+  border: 2px dashed #93a6e6;
+  box-shadow: none;
+  touch-action: pan-y;
+}
+.memory-window .board-add:active { transform: none; box-shadow: none; background: rgba(13, 16, 69, 0.7); }
+.board-add-plus { font-size: 24px; line-height: 1; color: #ffd35a; }
+
+.picker-slot { position: relative; }
+.picker-slot.on-board { opacity: 0.62; cursor: default; }
+.picker-tag {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 4px 8px;
+  font: 700 11.5px/1.2 system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+  color: #fff8e6;
+  background: rgba(36, 22, 57, 0.88);
+  border: 2px solid #ffd35a;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .board-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .memory-window header { padding: 0 56px; }
+}

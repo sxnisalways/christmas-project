@@ -23,7 +23,7 @@ export const GREETING = [FIRST_HELLO, AFTER_DRESS, OUTFIT];
 
 export const TIPS = [
   { text: 'แตะ ✦ ที่ต้นไม้หรือตุ๊กตาหิมะ เพื่อดูใกล้ ๆ นะ', mark: ['tree', 'snowman'] },
-  { text: 'แตะบอร์ดความทรงจำ ลองอ่านข้อความดูนะ', mark: ['board'] },
+  { text: 'แตะบอร์ดความทรงจำ ลองแปะรูปของฉันดูนะ', mark: ['board'] },
   OUTFIT,
 ];
 

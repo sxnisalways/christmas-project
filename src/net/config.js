@@ -3,8 +3,8 @@
 // Deployments may also set `window.CW_BACKEND = { url, anonKey }` before main.js.
 
 export const BACKEND_CONFIG = {
-  url: '',
-  anonKey: '',
+  url: 'https://mmwiftggfqrnpehnwdeb.supabase.co',
+  anonKey: 'sb_publishable_ZV_iKEuZ2--AUt--mUFmeg_RMTZpeSv',
 };
 
 export function resolveBackendConfig(override = null) {

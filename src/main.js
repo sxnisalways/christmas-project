@@ -26,12 +26,13 @@ import { createNameModal, createNoticeModal } from './ui/name-modal.js';
 import { createPhotoMode } from './ui/photo-mode.js';
 import { createGallery } from './ui/gallery.js';
 import { createTreeDecorator } from './ui/tree-decorator.js';
+import { createSnowmanBuilder } from './ui/snowman-builder.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
 import { buildProfile } from './world/profile.js';
 import { createPlayerStorage } from './world/storage.js';
 import { createPhotoStorage } from './world/photos.js';
-import { createTreeStorage } from './world/decorations.js';
+import { createTreeStorage, createSnowmanStorage } from './world/decorations.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -49,7 +50,11 @@ function start() {
   const camera = new Camera();
   const renderer = new Renderer(layers, camera);
   const treeStorage = createTreeStorage();
-  const scene = buildScene({ treeConfig: treeStorage.config });
+  const snowmanStorage = createSnowmanStorage();
+  const scene = buildScene({
+    treeConfig: treeStorage.config,
+    snowmanParts: snowmanStorage.customized ? snowmanStorage.data.parts : null,
+  });
   const storage = createPlayerStorage(scene.player.look);
   const photos = createPhotoStorage();
   if (storage.onboarded) scene.player.setLook(storage.look);
@@ -142,6 +147,17 @@ function start() {
     },
   });
 
+  const snowmanBuilder = createSnowmanBuilder(document.getElementById('snowman-modal'), {
+    getData: () => snowmanStorage.data,
+    onSave(nextData) {
+      const saved = snowmanStorage.save(nextData);
+      scene.setSnowman(snowmanStorage.data.parts);
+      if (hotspots) hotspots.refresh();
+      renderer.invalidate();
+      if (!saved) warnCannotSave();
+    },
+  });
+
   let profileCard = null;
   gallery = createGallery({
     galleryRoot: document.getElementById('gallery-modal'),
@@ -197,11 +213,12 @@ function start() {
   });
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
-    || profileCard.isOpen || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen
-    || photoMode.isBlockingCamera;
+    || snowmanBuilder.isOpen || profileCard.isOpen || nameModal.isOpen || noticeModal.isOpen
+    || gallery.isOpen || photoMode.isBlockingCamera;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
+    snowman: () => snowmanBuilder.open(),
     board: memoryBoard.open,
     home: () => bedroom.open(),
   };
@@ -367,9 +384,9 @@ function start() {
 
   // Handle for debugging and for tests.
   window.wonderland = {
-    camera, scene, memoryBoard, bedroom, closeup, treeDecorator, profileCard, nameModal, noticeModal,
-    photoMode, gallery, storage, photos, treeStorage, walker, guide,
-    badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
+    camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
+    nameModal, noticeModal, photoMode, gallery, storage, photos, treeStorage, snowmanStorage,
+    walker, guide, badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };
 }
 

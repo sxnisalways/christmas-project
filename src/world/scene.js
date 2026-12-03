@@ -7,6 +7,7 @@ import { makePine, makeGiantTree, decorateGiantTree } from '../art/trees.js';
 import { makeLamp, makeFencePiece, makeLightString, makePole, makeGift, makeSnowman, makeMemoryBoard,
   makeBench, makeBush } from '../art/props.js';
 import { makeHomeSign } from '../art/home-sign.js';
+import { makeCustomSnowman } from '../art/snowman.js';
 import { makeGround } from '../art/ground.js';
 import * as L from './layout.js';
 import { bridgeGeometry, RAIL_SPANS } from './bridge.js';
@@ -24,7 +25,7 @@ function tint(canvas, amount) {
   g.globalCompositeOperation = 'source-over';
 }
 
-export function buildScene({ treeConfig = null } = {}) {
+export function buildScene({ treeConfig = null, snowmanParts = null } = {}) {
   const rng = createRng(CONFIG.seed);
   const objects = [];
   const lights = [];
@@ -168,9 +169,12 @@ export function buildScene({ treeConfig = null } = {}) {
   place(makeMemoryBoard(rng), board, 'memory-board');
   pool({ x: board.x - 6, y: board.y + 8 }, 80, 0.5);
   shadow(board, 66, 12);
+  let snowmanObj = null;
   for (const m of L.SNOWMEN) {
     const p = ref(m.at[0], m.at[1]);
-    place(makeSnowman(rng), p, 'snowman');
+    // Keep the exact default footprint when building walkMap, then apply saved look.
+    const defaultArt = makeSnowman(rng);
+    snowmanObj = place(defaultArt, p, 'snowman');
     shadow(p, 28, 9);
     pool(p, 46, 0.3);
   }
@@ -212,8 +216,17 @@ export function buildScene({ treeConfig = null } = {}) {
     return treeObj;
   }
 
+  function setSnowman(parts) {
+    if (!snowmanObj) return null;
+    const next = makeCustomSnowman(parts);
+    snowmanObj.image = next.image;
+    return snowmanObj;
+  }
+
+  if (snowmanParts) setSnowman(snowmanParts);
+
   return {
     ground, objects, lights, bulbs, chimneys, treeStar, treeBase, actors, player, pip, walkMap,
-    setTreeDecoration,
+    setTreeDecoration, setSnowman,
   };
 }

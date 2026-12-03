@@ -133,3 +133,177 @@ export function createTreeStorage(store = null) {
     save,
   };
 }
+
+export const SNOWMAN_KEY = 'cw.v1.snowman';
+export const DEFAULT_SNOWMAN_NAME = 'Snowy';
+export const MAX_SNOWMAN_NAME = 16;
+export const MAX_SNOWMAN_MESSAGE = 40;
+
+export const DEFAULT_SNOWMAN_PARTS = {
+  body: 'classic',
+  hat: 'tophat',
+  scarf: 'red',
+  nose: 'carrot',
+  face: 'smile',
+  arms: 'sticks',
+  prop: 'buttons',
+};
+
+export const SNOWMAN_CATEGORIES = [
+  {
+    id: 'body',
+    label: 'ทรงตัว',
+    options: [
+      { id: 'classic', label: 'คลาสสิก 3 ชั้น', swatches: ['#ffffff', '#e9e0fb'] },
+      { id: 'chubby', label: 'กลมปุ๊กปิ๊ก', swatches: ['#ffffff', '#ffd35a'] },
+      { id: 'tall', label: 'สูงเพรียว', swatches: ['#e9e0fb', '#9ff5ff'] },
+    ],
+  },
+  {
+    id: 'hat',
+    label: 'หมวก',
+    options: [
+      { id: 'tophat', label: 'หมวกทรงสูง', swatches: ['#3c3852', '#d23f4c'] },
+      { id: 'santa', label: 'หมวกซานต้า', swatches: ['#d23f4c', '#ffffff'] },
+      { id: 'beanie', label: 'ไหมพรม', swatches: ['#5a6fd0', '#f7ece8'] },
+      { id: 'antlers', label: 'เขากวาง', swatches: ['#8a5a3c', '#b9714a'] },
+      { id: 'none', label: 'ไม่ใส่หมวก', swatches: ['#4a5678'] },
+    ],
+  },
+  {
+    id: 'scarf',
+    label: 'ผ้าพันคอ',
+    options: [
+      { id: 'red', label: 'แดงคลาสสิก', swatches: ['#d23f4c', '#f36a68'] },
+      { id: 'striped', label: 'ลายเขียวแดง', swatches: ['#d23f4c', '#3fae5a'] },
+      { id: 'ice', label: 'ฟ้าหิมะ', swatches: ['#4f8be8', '#9ff5ff'] },
+      { id: 'bowtie', label: 'โบว์หูกระต่าย', swatches: ['#d23f4c', '#ffd35a'] },
+      { id: 'none', label: 'ไม่ใส่', swatches: ['#4a5678'] },
+    ],
+  },
+  {
+    id: 'nose',
+    label: 'จมูก',
+    options: [
+      { id: 'carrot', label: 'แครอท', swatches: ['#f08a3c'] },
+      { id: 'berry', label: 'จมูกแดง', swatches: ['#d23f4c'] },
+      { id: 'button', label: 'ถ่านจิ๋ว', swatches: ['#241639'] },
+    ],
+  },
+  {
+    id: 'face',
+    label: 'หน้าตา',
+    options: [
+      { id: 'smile', label: 'ยิ้มคลาสสิก', swatches: ['#241639', '#ffffff'] },
+      { id: 'happy', label: 'อารมณ์ดี', swatches: ['#241639', '#f59a9a'] },
+      { id: 'cute', label: 'ตาแป๋ว', swatches: ['#241639', '#f6a5c0'] },
+    ],
+  },
+  {
+    id: 'arms',
+    label: 'แขน',
+    options: [
+      { id: 'sticks', label: 'กิ่งไม้', swatches: ['#5c2f2b'] },
+      { id: 'wave', label: 'ชูมือทักทาย', swatches: ['#8d4f38', '#ffd35a'] },
+      { id: 'broom', label: 'ถือไม้กวาด', swatches: ['#b9714a', '#ffd35a'] },
+      { id: 'lantern', label: 'ถือโคมไฟ', swatches: ['#ffd35a', '#fff1b4'] },
+    ],
+  },
+  {
+    id: 'prop',
+    label: 'ของประดับ',
+    options: [
+      { id: 'buttons', label: 'กระดุมถ่าน', swatches: ['#241639'] },
+      { id: 'heart', label: 'หัวใจแดง', swatches: ['#d23f4c', '#f6a5c0'] },
+      { id: 'star', label: 'ดาวทอง', swatches: ['#ffd35a', '#fff1b4'] },
+      { id: 'holly', label: 'พวงฮอลลี่', swatches: ['#3fae5a', '#d23f4c'] },
+    ],
+  },
+];
+
+const ALLOWED_SNOWMAN = Object.fromEntries(
+  SNOWMAN_CATEGORIES.map((cat) => [cat.id, new Set(cat.options.map((o) => o.id))]),
+);
+
+function clampText(raw, max) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\r\n\t]+/g, ' ')).slice(0, max).join('');
+}
+
+export function sanitizeSnowmanParts(raw) {
+  const out = { ...DEFAULT_SNOWMAN_PARTS };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of Object.keys(DEFAULT_SNOWMAN_PARTS)) {
+    if (typeof raw[key] === 'string' && ALLOWED_SNOWMAN[key].has(raw[key])) {
+      out[key] = raw[key];
+    }
+  }
+  return out;
+}
+
+export function createSnowmanStorage(store = null) {
+  let backend = store;
+  if (!backend) {
+    try {
+      backend = window.localStorage;
+    } catch {
+      backend = null;
+    }
+  }
+
+  let data = {
+    name: DEFAULT_SNOWMAN_NAME,
+    message: '',
+    parts: { ...DEFAULT_SNOWMAN_PARTS },
+  };
+  let customized = false;
+
+  if (backend) {
+    try {
+      const raw = backend.getItem(SNOWMAN_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && parsed.v === SCHEMA_VERSION) {
+          const cleanName = clampText(parsed.name, MAX_SNOWMAN_NAME).trim() || DEFAULT_SNOWMAN_NAME;
+          const cleanMsg = clampText(parsed.message, MAX_SNOWMAN_MESSAGE).trim();
+          data = {
+            name: cleanName,
+            message: cleanMsg,
+            parts: sanitizeSnowmanParts(parsed.parts),
+          };
+          customized = true;
+        }
+      }
+    } catch {
+      // Unreadable record: keep defaults without deleting other keys.
+    }
+  }
+
+  function save(next) {
+    const cleanName = clampText(next && next.name, MAX_SNOWMAN_NAME).trim() || DEFAULT_SNOWMAN_NAME;
+    const cleanMsg = clampText(next && next.message, MAX_SNOWMAN_MESSAGE).trim();
+    data = {
+      name: cleanName,
+      message: cleanMsg,
+      parts: sanitizeSnowmanParts(next && next.parts),
+    };
+    customized = true;
+    if (!backend) return false;
+    try {
+      backend.setItem(SNOWMAN_KEY, JSON.stringify({
+        v: SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        ...data,
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    get data() { return { name: data.name, message: data.message, parts: { ...data.parts } }; },
+    get customized() { return customized; },
+    save,
+  };
+}

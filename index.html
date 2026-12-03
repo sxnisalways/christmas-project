@@ -75,6 +75,39 @@
     </section>
   </div>
 
+  <div id="snowman-modal" class="modal" lang="th" hidden>
+    <section class="memory-window deco-window" role="dialog" aria-modal="true" aria-labelledby="snowman-title">
+      <header>
+        <h2 id="snowman-title">สร้างตุ๊กตาหิมะ</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="deco-body">
+        <div class="deco-preview snowman-preview">
+          <div class="snowman-canvas-box"><canvas role="img" aria-label="ตัวอย่างตุ๊กตาหิมะที่กำลังออกแบบ"></canvas></div>
+          <div class="snowman-plaque"><strong>Snowy</strong><span hidden></span></div>
+        </div>
+        <div class="deco-panel">
+          <div class="deco-tabs" role="tablist" aria-label="ส่วนประกอบตุ๊กตาหิมะ"></div>
+          <div class="deco-options"></div>
+          <div class="snowman-text-panel" hidden>
+            <label class="snowman-field">
+              <span>ชื่อตุ๊กตาหิมะ (สูงสุด 16 ตัวอักษร)</span>
+              <input type="text" class="name-input" data-snowman-name maxlength="16" placeholder="Snowy" autocomplete="off">
+            </label>
+            <label class="snowman-field">
+              <span>ข้อความสั้น ๆ (สูงสุด 40 ตัวอักษร)</span>
+              <input type="text" class="name-input" data-snowman-msg maxlength="40" placeholder="สุขสันต์วันคริสต์มาส!" autocomplete="off">
+            </label>
+          </div>
+        </div>
+      </div>
+      <footer class="deco-footer">
+        <button type="button" class="dialog-btn soft" data-snowman-reset>ค่าเริ่มต้น</button>
+        <button type="button" class="dialog-btn gold" data-snowman-save>บันทึกตุ๊กตาหิมะ</button>
+      </footer>
+    </section>
+  </div>
+
   <div id="profile-card" class="modal" lang="th" hidden>
     <section class="card" role="dialog" aria-modal="true" aria-labelledby="card-name">
       <div class="card-in" tabindex="0">

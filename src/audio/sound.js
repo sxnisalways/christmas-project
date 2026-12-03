@@ -7,19 +7,40 @@
 export const AUDIO_KEY = 'cw.v1.audio';
 const DEFAULT_VOLUME = 0.55;
 
-// Public-domain melody ("Silent Night" in F major, music-box register)
-// [midiNote (0 = rest), beats]
-const MELODY = [
-  [69, 1.5], [71, 0.5], [69, 1], [65, 3],
-  [69, 1.5], [71, 0.5], [69, 1], [65, 3],
-  [76, 2], [76, 1], [72, 3],
-  [74, 2], [74, 1], [69, 3],
-  [71, 2], [71, 1], [74, 1.5], [72, 0.5], [71, 1],
-  [69, 1.5], [71, 0.5], [69, 1], [65, 3],
-  [76, 2], [76, 1], [79, 1.5], [76, 0.5], [72, 1],
-  [74, 3], [77, 3],
-  [74, 1], [69, 1], [65, 1], [69, 1.5], [67, 0.5], [64, 1], [65, 4],
-  [0, 3],
+// Public-domain Christmas music-box medley in C major with bass + chord rhythm.
+// Each bar: { beats, bass, chord, notes: [[midi, beatOffset, durBeats], ...] }
+const SONGS = [
+  {
+    // "We Wish You a Merry Christmas" (3/4 cozy winter waltz)
+    beatSec: 0.46,
+    bars: [
+      { beats: 1, bass: null, chord: null, notes: [[67, 0, 0.9]] },
+      { beats: 3, bass: 48, chord: [60, 64, 67], notes: [[72, 0, 0.9], [72, 1, 0.45], [74, 1.5, 0.45], [72, 2, 0.45], [71, 2.5, 0.45]] },
+      { beats: 3, bass: 53, chord: [60, 65, 69], notes: [[69, 0, 0.9], [69, 1, 0.9], [69, 2, 0.9]] },
+      { beats: 3, bass: 55, chord: [59, 62, 67], notes: [[74, 0, 0.9], [74, 1, 0.45], [76, 1.5, 0.45], [74, 2, 0.45], [72, 2.5, 0.45]] },
+      { beats: 3, bass: 52, chord: [59, 64, 67], notes: [[71, 0, 0.9], [67, 1, 0.9], [67, 2, 0.9]] },
+      { beats: 3, bass: 57, chord: [60, 64, 69], notes: [[76, 0, 0.9], [76, 1, 0.45], [77, 1.5, 0.45], [76, 2, 0.45], [74, 2.5, 0.45]] },
+      { beats: 3, bass: 53, chord: [60, 65, 69], notes: [[72, 0, 0.9], [69, 1, 0.9], [67, 2, 0.45], [67, 2.5, 0.45]] },
+      { beats: 3, bass: 55, chord: [59, 62, 67], notes: [[69, 0, 0.9], [74, 1, 0.9], [71, 2, 0.9]] },
+      { beats: 3, bass: 48, chord: [60, 64, 67], notes: [[72, 0, 2.6]] },
+      { beats: 1.5, bass: null, chord: null, notes: [] },
+    ],
+  },
+  {
+    // "Jingle Bells" Chorus (4/4 gentle festive music-box bounce)
+    beatSec: 0.44,
+    bars: [
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[76, 0, 0.85], [76, 1, 0.85], [76, 2, 1.8]] },
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[76, 0, 0.85], [76, 1, 0.85], [76, 2, 1.8]] },
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[76, 0, 0.85], [79, 1, 0.85], [72, 2, 1.4], [74, 3.5, 0.45]] },
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[76, 0, 3.5]] },
+      { beats: 4, bass: 53, chord: [60, 65, 69], notes: [[77, 0, 0.85], [77, 1, 0.85], [77, 2, 1.4], [77, 3.5, 0.45]] },
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[77, 0, 0.85], [76, 1, 0.85], [76, 2, 0.85], [76, 3, 0.45], [76, 3.5, 0.45]] },
+      { beats: 4, bass: 55, chord: [59, 62, 67], notes: [[79, 0, 0.85], [79, 1, 0.85], [77, 2, 0.85], [74, 3, 0.85]] },
+      { beats: 4, bass: 48, chord: [60, 64, 67], notes: [[72, 0, 3.2]] },
+      { beats: 2, bass: null, chord: null, notes: [] },
+    ],
+  },
 ];
 
 const midiToHz = (m) => 440 * (2 ** ((m - 69) / 12));
@@ -68,7 +89,8 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
   let unlocked = false;
   let melodyTimer = null;
   let crackleTimer = null;
-  let noteIndex = 0;
+  let songIndex = 0;
+  let barIndex = 0;
   let indoors = false;
   let stormLevel = 0;
   const lastSfx = new Map();
@@ -86,7 +108,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     const target = muted ? 0 : volume;
     master.gain.setTargetAtTime(target, now, 0.04);
     if (windGain && windFilter) {
-      const windLevel = indoors ? 0.025 : (0.09 + stormLevel * 0.22);
+      const windLevel = indoors ? 0.02 : (0.05 + stormLevel * 0.18);
       windGain.gain.setTargetAtTime(windLevel, now, 0.2);
       windFilter.frequency.setTargetAtTime(indoors ? 260 : (460 + stormLevel * 420), now, 0.2);
     }
@@ -120,11 +142,11 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       master.connect(ctx.destination);
 
       bgmGain = ctx.createGain();
-      bgmGain.gain.value = 0.68;
+      bgmGain.gain.value = 0.72;
       bgmGain.connect(master);
 
       ambGain = ctx.createGain();
-      ambGain.gain.value = 0.55;
+      ambGain.gain.value = 0.45;
       ambGain.connect(master);
 
       sfxGain = ctx.createGain();
@@ -140,7 +162,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       windFilter.frequency.value = 460;
       windFilter.Q.value = 1.4;
       windGain = ctx.createGain();
-      windGain.gain.value = 0.09;
+      windGain.gain.value = 0.05;
       noise.connect(windFilter);
       windFilter.connect(windGain);
       windGain.connect(ambGain);
@@ -154,7 +176,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     }
   }
 
-  function playBellNote(freq, startAt, duration, peak = 0.42, dest = bgmGain) {
+  function playBellNote(freq, startAt, duration, peak = 0.38, dest = bgmGain) {
     if (!ctx || !dest) return;
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
@@ -165,11 +187,11 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     overtone.frequency.setValueAtTime(freq * 2, startAt);
 
     const overGain = ctx.createGain();
-    overGain.gain.value = 0.18;
+    overGain.gain.value = 0.16;
 
     env.gain.setValueAtTime(0.0001, startAt);
-    env.gain.linearRampToValueAtTime(peak, startAt + 0.02);
-    env.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.2, duration));
+    env.gain.linearRampToValueAtTime(peak, startAt + 0.014);
+    env.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.18, duration));
 
     osc.connect(env);
     overtone.connect(overGain);
@@ -178,26 +200,62 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
 
     osc.start(startAt);
     overtone.start(startAt);
-    const stopAt = startAt + Math.max(0.22, duration) + 0.04;
+    const stopAt = startAt + Math.max(0.2, duration) + 0.04;
     osc.stop(stopAt);
     overtone.stop(stopAt);
   }
 
-  function scheduleNextNote() {
+  function playWarmTone(freq, startAt, duration, peak = 0.14) {
+    if (!ctx || !bgmGain) return;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, startAt);
+    env.gain.setValueAtTime(0.0001, startAt);
+    env.gain.linearRampToValueAtTime(peak, startAt + 0.02);
+    env.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.16, duration));
+    osc.connect(env);
+    env.connect(bgmGain);
+    osc.start(startAt);
+    osc.stop(startAt + Math.max(0.18, duration) + 0.03);
+  }
+
+  function scheduleNextBar() {
     if (!ctx || !unlocked || muted || (typeof document !== 'undefined' && document.hidden)) return;
-    const [midi, beats] = MELODY[noteIndex];
-    noteIndex = (noteIndex + 1) % MELODY.length;
-    const beatSec = calm ? 0.82 : 0.68;
-    const durSec = beats * beatSec;
-    if (midi > 0 && ctx.state === 'running') {
-      const now = ctx.currentTime + 0.015;
-      playBellNote(midiToHz(midi), now, durSec * 1.15, 0.42, bgmGain);
-      // Warm lower fifth/octave accompaniment on longer notes
-      if (beats >= 2) {
-        playBellNote(midiToHz(midi - 12), now, durSec * 1.25, 0.2, bgmGain);
+    const song = SONGS[songIndex];
+    const bar = song.bars[barIndex];
+    const beatSec = song.beatSec * (calm ? 1.15 : 1);
+    const barSec = bar.beats * beatSec;
+
+    if (ctx.state === 'running') {
+      const t0 = ctx.currentTime + 0.025;
+      // Rhythmic left-hand accompaniment: waltz oom-pah-pah (3/4) or festive bounce (4/4)
+      if (bar.bass) {
+        playWarmTone(midiToHz(bar.bass), t0, beatSec * 1.4, 0.2);
+        if (bar.beats === 4) {
+          playWarmTone(midiToHz(bar.bass + 7), t0 + beatSec * 2, beatSec * 1.2, 0.15);
+        }
+      }
+      if (bar.chord) {
+        const chordBeats = bar.beats === 3 ? [1, 2] : [1, 3];
+        for (const cb of chordBeats) {
+          bar.chord.forEach((m, idx) => {
+            playWarmTone(midiToHz(m), t0 + cb * beatSec + idx * 0.012, beatSec * 0.75, 0.085);
+          });
+        }
+      }
+      // Crystal-clear music-box melody
+      for (const [midi, offset, dur] of bar.notes) {
+        playBellNote(midiToHz(midi), t0 + offset * beatSec, dur * beatSec * 1.15, 0.38, bgmGain);
       }
     }
-    melodyTimer = setTimeout(scheduleNextNote, Math.round(durSec * 1000));
+
+    barIndex += 1;
+    if (barIndex >= song.bars.length) {
+      barIndex = 0;
+      songIndex = (songIndex + 1) % SONGS.length;
+    }
+    melodyTimer = setTimeout(scheduleNextBar, Math.round(barSec * 1000));
   }
 
   function scheduleCrackle() {
@@ -223,7 +281,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     if (melodyTimer) clearTimeout(melodyTimer);
     if (crackleTimer) clearTimeout(crackleTimer);
     if (!unlocked || muted || !ctx || ctx.state !== 'running') return;
-    melodyTimer = setTimeout(scheduleNextNote, 40);
+    melodyTimer = setTimeout(scheduleNextBar, 40);
     if (indoors) crackleTimer = setTimeout(scheduleCrackle, 280);
   }
 

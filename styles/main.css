@@ -1617,11 +1617,27 @@ html, body {
   box-shadow: 0 4px 0 #060a22;
 }
 .audio-popover[hidden] { display: none; }
+.audio-status {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8ef5a8;
+  text-align: center;
+}
+.audio-btn-row {
+  display: flex;
+  gap: 6px;
+}
 .audio-mute-btn {
-  width: 100%;
+  flex: 1 1 auto;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.audio-test-btn {
   min-height: 34px;
   padding: 5px 10px;
-  font-size: 13px;
+  font-size: 12.5px;
+  flex-shrink: 0;
 }
 .audio-vol-row {
   display: flex;

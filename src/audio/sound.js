@@ -240,8 +240,33 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     window.removeEventListener('keydown', onUserGesture);
   }
 
+  // Tiny 1-sample silent PCM WAV to switch iOS Safari from silent/ambient
+  // channel to media playback channel on user gesture.
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  let iosAudioEl = null;
+
+  function kickIosMediaChannel() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch { /* ignore */ }
+    try {
+      if (typeof Audio !== 'undefined') {
+        if (!iosAudioEl) {
+          iosAudioEl = new Audio(SILENT_WAV);
+          iosAudioEl.setAttribute('playsinline', '');
+          iosAudioEl.preload = 'auto';
+        }
+        const p = iosAudioEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch { /* ignore */ }
+  }
+
   // Must be called synchronously inside a user gesture for iOS Safari.
   function unlock() {
+    kickIosMediaChannel();
     if (!initGraph()) return false;
     try {
       // iOS Safari 1-sample silent buffer kick to guarantee hardware unlock

@@ -60,7 +60,9 @@ function start() {
   const audio = createSoundEngine({ calm });
   const audioBtn = document.getElementById('audio-btn');
   const audioPopover = document.getElementById('audio-popover');
+  const audioStatusEl = audioPopover ? audioPopover.querySelector('[data-audio-status]') : null;
   const audioMuteBtn = audioPopover ? audioPopover.querySelector('[data-audio-mute]') : null;
+  const audioTestBtn = audioPopover ? audioPopover.querySelector('[data-audio-test]') : null;
   const audioVolInput = audioPopover ? audioPopover.querySelector('[data-audio-vol]') : null;
   const audioVolVal = audioPopover ? audioPopover.querySelector('.audio-vol-val') : null;
   const syncAudioUi = () => {
@@ -68,6 +70,13 @@ function start() {
     if (audioBtn) {
       audioBtn.classList.toggle('muted', audio.muted || pct === 0);
       audioBtn.querySelector('.audio-icon').textContent = audio.muted || pct === 0 ? '✕' : '♫';
+    }
+    if (audioStatusEl) {
+      audioStatusEl.textContent = audio.muted
+        ? 'ปิดเสียงอยู่'
+        : audio.state === 'running'
+          ? 'กำลังเล่นเพลง (ปกติ)'
+          : 'กด "ทดสอบ" เพื่อเปิดเสียง';
     }
     if (audioMuteBtn) audioMuteBtn.textContent = audio.muted ? 'เปิดเสียง' : 'ปิดเสียง';
     if (audioVolInput) audioVolInput.value = String(pct);
@@ -87,6 +96,7 @@ function start() {
       if (!nextHidden && !audio.muted) {
         audio.unlock();
         audio.play('chime');
+        syncAudioUi();
       }
     });
     audioPopover.addEventListener('click', (e) => e.stopPropagation());
@@ -100,6 +110,14 @@ function start() {
     });
   }
   if (audioMuteBtn) audioMuteBtn.addEventListener('click', () => audio.toggleMute());
+  if (audioTestBtn) {
+    audioTestBtn.addEventListener('click', () => {
+      if (audio.muted) audio.setMuted(false);
+      audio.unlock();
+      audio.play('decorate');
+      syncAudioUi();
+    });
+  }
   if (audioVolInput) audioVolInput.addEventListener('input', () => audio.setVolume(Number(audioVolInput.value) / 100));
   audio.onChange(syncAudioUi);
   syncAudioUi();

@@ -37,7 +37,11 @@
         <span class="audio-icon" aria-hidden="true">&#9835;</span>
       </button>
       <div id="audio-popover" class="audio-popover" role="group" aria-label="ควบคุมเสียง" hidden>
-        <button type="button" class="dialog-btn gold audio-mute-btn" data-audio-mute>ปิดเสียง</button>
+        <p class="audio-status" data-audio-status>แตะหน้าจอเพื่อเปิดเสียง</p>
+        <div class="audio-btn-row">
+          <button type="button" class="dialog-btn gold audio-mute-btn" data-audio-mute>ปิดเสียง</button>
+          <button type="button" class="dialog-btn soft audio-test-btn" data-audio-test>ทดสอบ</button>
+        </div>
         <label class="audio-vol-row">
           <span>ระดับเสียง</span>
           <input type="range" min="0" max="100" step="5" value="55" data-audio-vol aria-label="ระดับเสียง">

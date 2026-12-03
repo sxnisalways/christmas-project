@@ -1590,4 +1590,57 @@ html, body {
   border: 2px solid rgba(255, 211, 90, 0.45);
 }
 
+/* Phase 4 Step 4: Compact Audio HUD button & volume popover */
+.audio-wrap { position: relative; }
+.audio-pill {
+  min-width: 38px;
+  justify-content: center;
+  padding: 5px 9px;
+}
+.audio-pill.muted {
+  opacity: 0.72;
+  border-color: #8e96b8;
+}
+.audio-icon { font-size: 15px; line-height: 1; }
+.audio-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 210px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff8e6;
+  background: rgba(14, 24, 66, 0.95);
+  border: 2px solid #ffd35a;
+  box-shadow: 0 4px 0 #060a22;
+}
+.audio-popover[hidden] { display: none; }
+.audio-mute-btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.audio-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.audio-vol-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #ffd35a;
+}
+.audio-vol-val {
+  min-width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #ffd35a;
+}
+
+
 

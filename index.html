@@ -32,6 +32,19 @@
       <span class="hud-pill-label">ผู้มาเยือน</span>
       <span class="hud-pill-count" hidden></span>
     </button>
+    <div class="audio-wrap">
+      <button type="button" id="audio-btn" class="hud-pill audio-pill" aria-label="ตั้งค่าเสียง" aria-expanded="false" aria-controls="audio-popover">
+        <span class="audio-icon" aria-hidden="true">&#9835;</span>
+      </button>
+      <div id="audio-popover" class="audio-popover" role="group" aria-label="ควบคุมเสียง" hidden>
+        <button type="button" class="dialog-btn gold audio-mute-btn" data-audio-mute>ปิดเสียง</button>
+        <label class="audio-vol-row">
+          <span>ระดับเสียง</span>
+          <input type="range" min="0" max="100" step="5" value="45" data-audio-vol aria-label="ระดับเสียง">
+          <output class="audio-vol-val">45%</output>
+        </label>
+      </div>
+    </div>
   </div>
 
   <div id="visitor-labels" lang="th" aria-label="ชื่อผู้มาเยือนในหมู่บ้าน" hidden></div>

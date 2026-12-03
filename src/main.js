@@ -38,6 +38,7 @@ import { createEventManager } from './world/events.js';
 import { createCommunityService } from './net/community.js';
 import { createVisitors } from './world/visitors.js';
 import { createVisitorPanel } from './ui/visitor-panel.js';
+import { createSoundEngine } from './audio/sound.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -55,6 +56,50 @@ function start() {
   const showDebug = params.has('debug');
   const mockCommunity = params.get('mock') === '1';
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  const audio = createSoundEngine({ calm });
+  const audioBtn = document.getElementById('audio-btn');
+  const audioPopover = document.getElementById('audio-popover');
+  const audioMuteBtn = audioPopover ? audioPopover.querySelector('[data-audio-mute]') : null;
+  const audioVolInput = audioPopover ? audioPopover.querySelector('[data-audio-vol]') : null;
+  const audioVolVal = audioPopover ? audioPopover.querySelector('.audio-vol-val') : null;
+  const syncAudioUi = () => {
+    const pct = Math.round(audio.volume * 100);
+    if (audioBtn) {
+      audioBtn.classList.toggle('muted', audio.muted || pct === 0);
+      audioBtn.querySelector('.audio-icon').textContent = audio.muted || pct === 0 ? '✕' : '♫';
+    }
+    if (audioMuteBtn) audioMuteBtn.textContent = audio.muted ? 'เปิดเสียง' : 'ปิดเสียง';
+    if (audioVolInput) audioVolInput.value = String(pct);
+    if (audioVolVal) audioVolVal.textContent = `${pct}%`;
+  };
+  const closeAudioPopover = () => {
+    if (!audioPopover || audioPopover.hidden) return;
+    audioPopover.hidden = true;
+    if (audioBtn) audioBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (audioBtn && audioPopover) {
+    audioBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextHidden = !audioPopover.hidden;
+      audioPopover.hidden = nextHidden;
+      audioBtn.setAttribute('aria-expanded', String(!nextHidden));
+      if (!nextHidden && !audio.muted) audio.unlock();
+    });
+    audioPopover.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('pointerdown', (e) => {
+      if (!audioPopover.hidden && !audioPopover.contains(e.target) && !audioBtn.contains(e.target)) {
+        closeAudioPopover();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !audioPopover.hidden) closeAudioPopover();
+    });
+  }
+  if (audioMuteBtn) audioMuteBtn.addEventListener('click', () => audio.toggleMute());
+  if (audioVolInput) audioVolInput.addEventListener('input', () => audio.setVolume(Number(audioVolInput.value) / 100));
+  audio.onChange(syncAudioUi);
+  syncAudioUi();
 
   const camera = new Camera();
   const renderer = new Renderer(layers, camera);
@@ -165,6 +210,7 @@ function start() {
       if (hotspots) hotspots.refresh();
       renderer.invalidate();
       scene.pip.celebrate();
+      audio.play('decorate');
       if (guide) guide.reactToActivity('tree');
       if (!saved) warnCannotSave();
     },
@@ -178,6 +224,7 @@ function start() {
       if (hotspots) hotspots.refresh();
       renderer.invalidate();
       scene.pip.celebrate();
+      audio.play('snowman');
       if (guide) guide.reactToActivity('snowman');
       if (!saved) warnCannotSave();
     },
@@ -206,7 +253,10 @@ function start() {
     previewRoot: document.getElementById('photo-preview'),
     fullRoot: document.getElementById('photo-full'),
     controls,
-    captureFrame: () => renderer.capture(scene, effects, lastTime, { eventState: events.state }),
+    captureFrame: () => {
+      audio.play('shutter');
+      return renderer.capture(scene, effects, lastTime, { eventState: events.state });
+    },
     getPlayerName: () => storage.name,
     photos,
     onOpenGallery: () => gallery.open(),
@@ -434,11 +484,14 @@ function start() {
     if (bedroom.isOpen) {
       eventBanner.hidden = true;
       if (hudTopLeft) hudTopLeft.hidden = true;
+      closeAudioPopover();
+      audio.setEnvironment({ indoors: true, storm: 0 });
       visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
       bedroom.update(dt);
       return;
     }
     if (hudTopLeft) hudTopLeft.hidden = photoMode.isActive;
+    if (photoMode.isActive) closeAudioPopover();
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);
     const begin = performance.now();
@@ -448,6 +501,9 @@ function start() {
       lastEventId = eventState.id;
       if (eventState.id && !windowOpen() && !photoMode.isActive) {
         guide.reactToEvent(eventState.id);
+        if (eventState.id === 'santa' || eventState.id === 'meteor' || eventState.id === 'aurora') {
+          audio.play(eventState.id);
+        }
       }
     }
     const showBanner = Boolean(eventState.banner && !windowOpen() && !photoMode.isActive);
@@ -456,6 +512,7 @@ function start() {
       eventBanner.textContent = eventState.banner;
     }
     const storm = eventState.id === 'snowstorm' ? eventState.strength : 0;
+    audio.setEnvironment({ indoors: false, storm });
     const pausedWalk = windowOpen() || photoMode.isActive;
     if (!calm) {
       scene.actors.update(dt, eventState);
@@ -494,7 +551,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
-    visitorPanel, visitors: scene.visitors, nameModal, noticeModal, photoMode, gallery,
+    visitorPanel, visitors: scene.visitors, audio, nameModal, noticeModal, photoMode, gallery,
     storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };

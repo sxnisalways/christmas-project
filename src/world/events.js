@@ -26,7 +26,7 @@ export const EVENT_META = {
 };
 
 const FIRST_WAIT = [40, 65];
-const NEXT_WAIT = [90, 140];
+const NEXT_WAIT = [40, 65];
 const FADE_SEC = 4;
 const BANNER_SEC = 7;
 

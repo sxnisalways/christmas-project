@@ -23,8 +23,12 @@ import { paintVisitMark } from './art/visit-mark.js';
 import { createPipBubble } from './ui/pip-bubble.js';
 import { createProfileCard } from './ui/profile-card.js';
 import { createNameModal, createNoticeModal } from './ui/name-modal.js';
+import { createPhotoMode } from './ui/photo-mode.js';
+import { createGallery } from './ui/gallery.js';
+import { paintIcon } from './art/card-art.js';
 import { buildProfile } from './world/profile.js';
 import { createPlayerStorage } from './world/storage.js';
+import { createPhotoStorage } from './world/photos.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -43,6 +47,7 @@ function start() {
   const renderer = new Renderer(layers, camera);
   const scene = buildScene();
   const storage = createPlayerStorage(scene.player.look);
+  const photos = createPhotoStorage();
   if (storage.onboarded) scene.player.setLook(storage.look);
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
@@ -86,13 +91,14 @@ function start() {
     warnedNoSave = true;
     noticeModal.show(
       'บันทึกข้อมูลไม่ได้',
-      'เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล เกมยังเล่นได้ตามปกติ แต่ชื่อเล่นและชุดจะไม่ถูกเก็บไว้เมื่อปิดหน้านี้',
+      'เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล เกมยังเล่นได้ตามปกติ แต่ชื่อเล่น ชุด และรูปถ่ายจะไม่ถูกเก็บไว้เมื่อปิดหน้านี้',
       { onDone },
     );
   };
 
   let awaitingFirstDress = false;
   let guide = null;
+  let lastTime = 0;
 
   // Tappable places in the village, found by their scene object.
   const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'));
@@ -109,22 +115,60 @@ function start() {
     },
   });
   const closeup = createCloseup(document.getElementById('closeup'), { still: calm });
-  const profileCard = createProfileCard(document.getElementById('profile-card'), scene, {
+
+  let profileCard = null;
+  const gallery = createGallery({
+    galleryRoot: document.getElementById('gallery-modal'),
+    viewerRoot: document.getElementById('photo-viewer'),
+    confirmRoot: document.getElementById('delete-confirm'),
+    photos,
+    onChange() {
+      if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
+    },
+  });
+  // Paint the gallery modal's close icon canvas.
+  const galleryCloseCanvas = document.querySelector('#gallery-modal .card-x canvas[data-icon]');
+  if (galleryCloseCanvas) paintIcon(galleryCloseCanvas, 'close', 3);
+
+  const photoMode = createPhotoMode({
+    hudRoot: document.getElementById('photo-hud'),
+    previewRoot: document.getElementById('photo-preview'),
+    fullRoot: document.getElementById('photo-full'),
+    controls,
+    captureFrame: () => renderer.capture(scene, effects, lastTime),
+    getPlayerName: () => storage.name,
+    photos,
+    onOpenGallery: () => gallery.open(),
+    onSaved() {
+      if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
+    },
+    onCannotSave() {
+      noticeModal.show(
+        'บันทึกรูปไม่ได้',
+        'เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล รูปนี้จึงยังไม่ถูกเก็บไว้',
+      );
+    },
+  });
+
+  profileCard = createProfileCard(document.getElementById('profile-card'), scene, {
     onEditName() {
       nameModal.open({
         mode: 'edit',
         initial: storage.name,
         onSubmit(rawName) {
           const saved = storage.setName(rawName);
-          profileCard.refresh(buildProfile(storage));
+          profileCard.refresh(buildProfile(storage, photos));
           if (!saved) warnCannotSave();
         },
       });
     },
+    onOpenGallery() {
+      gallery.open();
+    },
   });
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || profileCard.isOpen
-    || nameModal.isOpen || noticeModal.isOpen;
+    || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera;
   // What each activity point does. The first listed object also carries the badge.
   const actions = { board: memoryBoard.open, home: () => bedroom.open() };
   const hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => activity.objects
@@ -135,6 +179,14 @@ function start() {
         ? () => closeup.show(activity.title, scene.objects.find((o) => o.id === objectId))
         : actions[activity.id],
     }))));
+  const cameraButton = controls.querySelector('[data-action="camera"]');
+  paintIcon(cameraButton.querySelector('canvas'), 'cameraBtn', 2);
+  cameraButton.addEventListener('click', () => {
+    if (!windowOpen() && !bedroom.isOpen) photoMode.open();
+  });
+  const shutterCanvas = document.querySelector('#photo-hud .photo-shutter canvas');
+  if (shutterCanvas) paintIcon(shutterCanvas, 'shutterCam', 2);
+
   const homeButton = controls.querySelector('[data-action="home"]');
   paintHomeIcon(homeButton.querySelector('canvas'));
   homeButton.addEventListener('click', () => bedroom.open());
@@ -188,7 +240,7 @@ function start() {
   // What a tap on the village itself opens: the middle of an activity badge comes
   // first, then the user's character, then the places.
   const targetAt = (x, y) => hotspots.onBadge(x, y, stage)
-    || (onPlayer(x, y) ? { open: () => profileCard.show(buildProfile(storage)) } : null)
+    || (onPlayer(x, y) ? { open: () => profileCard.show(buildProfile(storage, photos)) } : null)
     || hotspots.at(x, y, stage);
   const syncBubble = () => {
     const { line } = guide;
@@ -197,7 +249,7 @@ function start() {
     if (!line) return pipBubble.sync({ line });
     return pipBubble.sync({
       line,
-      covered: windowOpen() || bedroom.isOpen,
+      covered: windowOpen() || bedroom.isOpen || photoMode.isActive,
       anchor: pipRect(),
       // The sign over the character's head must stay clear too.
       keepOff: [around(scene.player, 15, walker.looking ? 53 : 40, 6)],
@@ -208,6 +260,8 @@ function start() {
   };
   attachInput(stage, controls, camera, () => renderer.syncSize(), {
     onTap(x, y) {
+      // In photo mode, tapping the scene never opens windows, Pip or the card.
+      if (photoMode.isActive) return;
       const onBubble = pipBubble.hit(x, y);
       if (onBubble || tapsPip(x, y)) {
         if (onBubble === 'skip') guide.skip();
@@ -228,6 +282,10 @@ function start() {
   // Mouse users get a hand cursor over anything that can be clicked.
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
+    if (photoMode.isActive) {
+      stage.style.cursor = '';
+      return;
+    }
     const { clientX: x, clientY: y } = e;
     const clickable = !e.buttons && (pipBubble.hit(x, y) || tapsPip(x, y) || targetAt(x, y));
     stage.style.cursor = clickable ? 'pointer' : '';
@@ -239,6 +297,7 @@ function start() {
   let fps = CONFIG.fps;
 
   startLoop(CONFIG.fps, (dt, time) => {
+    lastTime = time;
     // Before the early return below, so the bubble hides indoors too.
     guide.update(dt, syncBubble());
     // Indoors the village is fully covered: draw only the room.
@@ -251,11 +310,11 @@ function start() {
     if (!calm) {
       scene.actors.update(dt);
       scene.pip.update(dt, { talking: !!guide.line });
-      walker.update(dt, { paused: windowOpen() });
+      walker.update(dt, { paused: windowOpen() || photoMode.isActive });
     }
     effects.particles.update(dt);
     effects.snow.update(dt);
-    renderer.draw(scene, effects, time);
+    renderer.draw(scene, effects, time, { clean: photoMode.isActive });
     cost += performance.now() - begin;
     frames += 1;
     if (dt > 0) fps += (1 / dt - fps) * 0.08;
@@ -275,7 +334,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, profileCard, nameModal, noticeModal,
-    storage, walker, guide,
+    photoMode, gallery, storage, photos, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };
 }

@@ -40,7 +40,7 @@ export class Renderer {
     this.invalidate();
   }
 
-  draw(scene, effects, time) {
+  draw(scene, effects, time, { clean = false } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const key = `${left},${top},${w},${h}`;
     const moved = key !== this.viewKey;
@@ -61,17 +61,48 @@ export class Renderer {
 
     this.fx.clearRect(0, 0, w, h);
     effects.lights.drawLive(this.fx, left, top, w, h, time);
-    effects.badges.draw(this.fx, left, top, time);
-    this.drawActors(scene, left, top, w, h);
-    if (effects.visitMark) effects.visitMark.draw(this.fx, left, top);
+    if (!clean) effects.badges.draw(this.fx, left, top, time);
+    this.drawActors(scene, left, top, w, h, clean);
+    if (!clean && effects.visitMark) effects.visitMark.draw(this.fx, left, top);
     effects.particles.draw(this.fx, left, top, w, h);
     // On dense screens a 1px flake at scale 1 is too small to see.
     effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
   }
 
+  // Captures the current viewport at art resolution without UI markers (badges,
+  // gold ring, visit mark, or Pip's speech icon).
+  capture(scene, effects, time) {
+    const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const g = out.getContext('2d', { alpha: false });
+    g.imageSmoothingEnabled = false;
+    // Draw a fresh clean frame onto the stacked canvases first so sky, scene
+    // and fx are all aligned to the exact camera view.
+    this.drawStatic(scene, effects, left, top, w, h);
+    this.viewKey = `${left},${top},${w},${h}`;
+    this.fitSky(top, h);
+    if (!this.skyCanvas.hidden) {
+      effects.sky.draw(this.sky, left, top, w, h, time);
+      g.drawImage(this.skyCanvas, 0, 0);
+    } else {
+      g.fillStyle = '#0d1045';
+      g.fillRect(0, 0, w, h);
+    }
+    g.drawImage(this.canvases[1], 0, 0);
+    this.fx.clearRect(0, 0, w, h);
+    effects.lights.drawLive(this.fx, left, top, w, h, time);
+    this.drawActors(scene, left, top, w, h, true);
+    effects.particles.draw(this.fx, left, top, w, h);
+    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
+    g.drawImage(this.canvases[2], 0, 0);
+    return out;
+  }
+
   // Each villager is composed on a small canvas of its own and only redone when
   // it moves or changes pose, so standing villagers cost one blit per frame.
-  drawActors(scene, left, top, w, h) {
+  drawActors(scene, left, top, w, h, clean = false) {
     const { size, list } = scene.actors;
     const pad = 3;
     const sw = size.w + pad * 2;
@@ -81,7 +112,7 @@ export class Renderer {
       const x = Math.round(a.x) - size.ax - pad;
       const y = Math.round(a.y) - size.ay - pad;
       if (x - left > w || y - top > h || x + sw < left || y + sh < top) continue;
-      const key = `${x},${y},${a.frame},${a.flip},${a.rev || 0}`;
+      const key = `${x},${y},${a.frame},${a.flip},${a.rev || 0},${clean ? 1 : 0}`;
       let cached = this.sprites.get(a);
       if (!cached) {
         const canvas = document.createElement('canvas');
@@ -92,13 +123,13 @@ export class Renderer {
       }
       if (cached.key !== key) {
         cached.key = key;
-        this.composeActor(cached.canvas.getContext('2d'), scene, a, x, y, pad);
+        this.composeActor(cached.canvas.getContext('2d'), scene, a, x, y, pad, clean);
       }
       this.fx.drawImage(cached.canvas, x - left, y - top);
     }
   }
 
-  composeActor(g, scene, a, x, y, pad) {
+  composeActor(g, scene, a, x, y, pad, clean = false) {
     const { size } = scene.actors;
     const { width: sw, height: sh } = g.canvas;
     g.imageSmoothingEnabled = false;
@@ -109,13 +140,14 @@ export class Renderer {
     g.fillRect(pad + 7, pad + size.ay - 1, 14, 3);
     g.fillRect(pad + 9, pad + size.ay - 2, 10, 5);
     // Under the sprite, and erased with it where something nearer is in front.
-    if (a.ring) paintRing(g, pad + size.ax, pad + size.ay);
+    if (a.ring && !clean) paintRing(g, pad + size.ax, pad + size.ay);
     g.save();
     if (a.flip) {
       g.translate(sw, 0);
       g.scale(-1, 1);
     }
-    g.drawImage(a.frames[a.frame], pad, pad);
+    const frames = clean && a.cleanFrames ? a.cleanFrames : a.frames;
+    g.drawImage(frames[a.frame], pad, pad);
     g.restore();
     g.globalCompositeOperation = 'destination-out';
     for (const o of scene.objects) {

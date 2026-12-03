@@ -8,7 +8,7 @@ export const SAMPLE_PROFILE = {
   sample: true,
 };
 
-export function buildProfile(storage) {
+export function buildProfile(storage, photos = null) {
   return {
     name: storage.name,
     tag: SAMPLE_PROFILE.tag,
@@ -16,5 +16,8 @@ export function buildProfile(storage) {
     caption: SAMPLE_PROFILE.caption,
     sample: false,
     canSave: storage.canSave,
+    photoCount: photos ? photos.count : 0,
+    photoMax: photos ? photos.max : 6,
+    latestPhoto: photos ? photos.latest() : null,
   };
 }

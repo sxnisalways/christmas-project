@@ -26,6 +26,10 @@ const ICONS = {
   close: [['ww...ww', 'www.www', '.wwwww.', '..www..', '.wwwww.', 'www.www', 'ww...ww'], { w: '#fff8e6' }],
   pencil: [['......oo.', '.....oogo', '....oogoo', '...oogoo.', '..oogoo..', '.oogoo...', '.ogoo....', '.ooo.....', '.o.......'],
     { o: '#5a468a', g: PAL.gold }],
+  cameraBtn: [['....ooooo....', '...oWWWWWo...', '.ooWWWWWWWoo.', 'oWWWWWooWWWWo', 'oWWWWoGGooWWo', 'oWWWWoGGGoWWo', 'oWWWWWoooWWWo', 'oWWWWWWWWWWWo', '.ooooooooooo.'],
+    { o: O, W: '#ffe7ae', G: '#5b6fb5' }],
+  shutterCam: [['....ooooo....', '...oWWWWWo...', '.ooWWWWWWWoo.', 'oWWWWWooWWWWo', 'oWWWWoRRooWWo', 'oWWWWoRRRoWWo', 'oWWWWWoooWWWo', 'oWWWWWWWWWWWo', '.ooooooooooo.'],
+    { o: '#241639', W: '#fff8e6', R: '#d23f4c' }],
 };
 
 // Fills `canvas` with the icon, shown `scale` CSS px per art pixel.

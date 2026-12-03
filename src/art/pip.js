@@ -13,16 +13,18 @@ const TUNIC = '#3fae5a';
 const TUNIC_DARK = '#2a7d45';
 
 // `turn` moves the face 2 pixels to the right: Pip is looking that way.
-function paintElf({ turn = 0, blink = false } = {}) {
+function paintElf({ turn = 0, blink = false, bubble = true } = {}) {
   const s = createSurface(CHIBI.w, CHIBI.h);
   const cx = 14;
   const hy = 24;
 
-  // Speech bubble
-  s.rect(8, 2, 12, 7, PAL.white);
-  s.rect(7, 3, 14, 5, PAL.white);
-  s.rect(13, 9, 2, 2, PAL.white);
-  for (const x of [10, 13, 16]) s.rect(x, 5, 2, 2, '#4a3a8a');
+  // Speech bubble (omitted in photo mode)
+  if (bubble) {
+    s.rect(8, 2, 12, 7, PAL.white);
+    s.rect(7, 3, 14, 5, PAL.white);
+    s.rect(13, 9, 2, 2, PAL.white);
+    for (const x of [10, 13, 16]) s.rect(x, 5, 2, 2, '#4a3a8a');
+  }
 
   // Striped stockings and curled shoes
   for (const d of [-1, 1]) {
@@ -82,11 +84,11 @@ function paintElf({ turn = 0, blink = false } = {}) {
   return s.canvas;
 }
 
-export function makePipFrames() {
+export function makePipFrames({ bubble = true } = {}) {
   return {
-    stand: paintElf(),
-    blink: paintElf({ blink: true }),
-    look: paintElf({ turn: 2 }),
-    lookBlink: paintElf({ turn: 2, blink: true }),
+    stand: paintElf({ bubble }),
+    blink: paintElf({ blink: true, bubble }),
+    look: paintElf({ turn: 2, bubble }),
+    lookBlink: paintElf({ turn: 2, blink: true, bubble }),
   };
 }

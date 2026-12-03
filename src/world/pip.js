@@ -16,7 +16,9 @@ export function createPip({ at }, random = Math.random) {
   let looking = false;
 
   const pip = {
-    frames: makePipFrames(), x: spot.x, y: spot.y, flip: false, frame: 'stand',
+    frames: makePipFrames(),
+    cleanFrames: makePipFrames({ bubble: false }),
+    x: spot.x, y: spot.y, flip: false, frame: 'stand',
     clock: 0,
     // While talking Pip faces the user instead of looking around.
     update(dt, { talking = false } = {}) {

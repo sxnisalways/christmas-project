@@ -17,16 +17,24 @@ export function createSky(calm) {
   let gradientKey = '';
   let nextAurora = 0;
 
+  let lastAuroraMode = false;
+
   // Redrawn a few times a second only; the motion is slow on purpose.
-  function paintAurora(time) {
+  function paintAurora(time, enhanced = false) {
     const g = aurora.ctx;
     g.clearRect(0, 0, AURORA_W, AURORA_H);
     // A ribbon sweeping up to the right, with vertical rays rising from its hem.
-    const ribbons = [
-      { from: 6, to: 196, base: 92, climb: -26, wave: 8, speed: 0.11, shift: 0, power: 1 },
-      { from: 70, to: 200, base: 68, climb: -16, wave: 6, speed: -0.08, shift: 2.4, power: 0.7 },
-      { from: 0, to: 74, base: 62, climb: 12, wave: 5, speed: 0.07, shift: 4.1, power: 0.34 },
-    ];
+    const ribbons = enhanced
+      ? [
+        { from: 0, to: 200, base: 94, climb: -26, wave: 9, speed: 0.13, shift: 0, power: 1.05, hue: 'green' },
+        { from: 20, to: 200, base: 70, climb: -18, wave: 7, speed: -0.09, shift: 2.1, power: 0.85, hue: 'cyan' },
+        { from: 0, to: 165, base: 56, climb: 8, wave: 6, speed: 0.08, shift: 4.0, power: 0.65, hue: 'violet' },
+      ]
+      : [
+        { from: 6, to: 196, base: 92, climb: -26, wave: 8, speed: 0.11, shift: 0, power: 1, hue: 'green' },
+        { from: 70, to: 200, base: 68, climb: -16, wave: 6, speed: -0.08, shift: 2.4, power: 0.7, hue: 'green' },
+        { from: 0, to: 74, base: 62, climb: 12, wave: 5, speed: 0.07, shift: 4.1, power: 0.34, hue: 'green' },
+      ];
     for (const r of ribbons) {
       for (let x = r.from; x < r.to; x++) {
         const t = (x - r.from) / (r.to - r.from);
@@ -36,18 +44,31 @@ export function createSky(calm) {
         const fade = Math.min(1, Math.sin(t * Math.PI) * 1.8);
         const ray = 0.62 + 0.38 * Math.sin(x * 0.83 + Math.sin(x * 0.27 + time * 0.35) * 2.2 + r.shift);
         const a = Math.max(0, fade * ray * r.power);
-        const tall = 22 + 18 * ray;
+        const tall = (enhanced ? 28 : 22) + 18 * ray;
         const paint = (dy, hh, color, alpha) => {
           g.globalAlpha = Math.min(1, a * alpha);
           g.fillStyle = color;
           g.fillRect(x, y + dy, 1, hh);
         };
-        paint(-1, 3, '#d4ffc4', 0.95);
-        paint(-8, 7, '#62f57e', 0.82);
-        paint(-18, 10, '#32d672', 0.58);
-        paint(-tall - 8, tall - 10, '#22a874', 0.36);
-        paint(-tall - 22, 14, '#5a4cc0', 0.2);
-        paint(2, 4, '#2fc080', 0.26);
+        if (r.hue === 'cyan') {
+          paint(-1, 3, '#d4fff8', 0.92);
+          paint(-8, 7, '#5cf2e8', 0.8);
+          paint(-18, 10, '#38b6ff', 0.58);
+          paint(-tall - 8, tall - 10, '#5a6fd0', 0.36);
+          paint(-tall - 22, 14, '#a66cff', 0.25);
+        } else if (r.hue === 'violet') {
+          paint(-1, 3, '#ffd8f4', 0.85);
+          paint(-8, 7, '#d07aff', 0.72);
+          paint(-18, 10, '#7c5ce6', 0.5);
+          paint(-tall - 8, tall - 10, '#4d48b8', 0.32);
+        } else {
+          paint(-1, 3, '#d4ffc4', 0.95);
+          paint(-8, 7, '#62f57e', 0.82);
+          paint(-18, 10, '#32d672', 0.58);
+          paint(-tall - 8, tall - 10, '#22a874', 0.36);
+          paint(-tall - 22, 14, '#5a4cc0', 0.2);
+          paint(2, 4, '#2fc080', 0.26);
+        }
       }
     }
     g.globalAlpha = 1;
@@ -70,7 +91,9 @@ export function createSky(calm) {
   }
 
   return {
-    draw(ctx, left, top, w, h, time) {
+    draw(ctx, left, top, w, h, time, eventState = null) {
+      const auroraBoost = eventState && eventState.id === 'aurora' ? eventState.strength : 0;
+      const meteorBoost = eventState && eventState.id === 'meteor' ? eventState.strength : 0;
       const horizon = CONFIG.horizon - top;
       const key = `${horizon}:${h}`;
       if (key !== gradientKey) {
@@ -84,13 +107,20 @@ export function createSky(calm) {
       ctx.fillRect(0, 0, w, h);
       if (horizon <= -30) return;
 
+      // Deepen the sky slightly during Meteor Shower so shooting stars stand out.
+      if (meteorBoost > 0.02) {
+        ctx.fillStyle = `rgba(4, 6, 26, ${(0.34 * meteorBoost).toFixed(3)})`;
+        ctx.fillRect(0, 0, w, Math.min(h, horizon + 10));
+      }
+
       const skyTop = Math.min(0, horizon - 300);
       const drift = (left + w / 2 - CONFIG.focus.x) * 0.12;
       for (const star of stars) {
         const x = Math.round((((star.x * (w + 60) - drift) % (w + 60)) + w + 60) % (w + 60) - 30);
         const y = Math.round(skyTop + star.y * (horizon - skyTop - 24));
         if (y < 0 || y > h) continue;
-        const glow = calm ? 0.7 : 0.55 + 0.45 * Math.sin(time * 1.3 + star.phase);
+        const baseGlow = calm ? 0.7 : 0.55 + 0.45 * Math.sin(time * 1.3 + star.phase);
+        const glow = Math.min(1, baseGlow + meteorBoost * 0.35);
         ctx.globalAlpha = glow;
         ctx.fillStyle = star.gold ? '#ffd9a0' : '#e8efff';
         ctx.fillRect(x, y, 1, 1);
@@ -103,15 +133,19 @@ export function createSky(calm) {
       }
       ctx.globalAlpha = 1;
 
-      if (time >= nextAurora) {
-        paintAurora(calm ? 0 : time);
+      const enhanced = auroraBoost > 0.08;
+      if (time >= nextAurora || enhanced !== lastAuroraMode) {
+        lastAuroraMode = enhanced;
+        paintAurora(calm ? 0 : time, enhanced);
         nextAurora = calm ? Infinity : time + 0.25;
       }
-      // Hangs to the right of the church, sized to the sky this screen shows.
-      const tall = Math.round(Math.min(330, Math.max(150, horizon - 4)));
-      const wide = Math.round(Math.max(430, Math.min(640, w * 0.7)));
-      ctx.globalAlpha = 0.9;
-      ctx.drawImage(aurora.canvas, Math.round(w * 0.66 - wide / 2 - drift), horizon - tall - 4, wide, tall);
+      // During the Aurora event, sweep the curtain wide across the whole sky.
+      const tall = Math.round(Math.min(340, Math.max(150, horizon - 4)));
+      const baseWide = Math.round(Math.max(430, Math.min(640, w * 0.7)));
+      const wide = Math.round(baseWide + (Math.max(w * 1.06, baseWide) - baseWide) * auroraBoost);
+      const centerX = w * (0.66 - 0.16 * auroraBoost);
+      ctx.globalAlpha = Math.max(0.28, (0.9 + 0.1 * auroraBoost) * (1 - meteorBoost * 0.65));
+      ctx.drawImage(aurora.canvas, Math.round(centerX - wide / 2 - drift), horizon - tall - 4, wide, tall);
       ctx.globalAlpha = 1;
     },
   };

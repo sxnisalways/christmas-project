@@ -9,6 +9,7 @@ import { createSky } from './effects/sky.js';
 import { createLights } from './effects/lights.js';
 import { createParticles } from './effects/particles.js';
 import { createSnow } from './effects/snow.js';
+import { createEventsFx } from './effects/events-fx.js';
 import { createHotspots } from './engine/hit.js';
 import { createWalker } from './world/walker.js';
 import { createMemoryBoard } from './ui/memory-board.js';
@@ -33,6 +34,7 @@ import { buildProfile } from './world/profile.js';
 import { createPlayerStorage } from './world/storage.js';
 import { createPhotoStorage } from './world/photos.js';
 import { createTreeStorage, createSnowmanStorage } from './world/decorations.js';
+import { createEventManager } from './world/events.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -43,6 +45,7 @@ function start() {
     fx: document.getElementById('fx'),
   };
   const controls = document.getElementById('controls');
+  const eventBanner = document.getElementById('event-banner');
   const debug = document.getElementById('debug');
   const showDebug = new URLSearchParams(location.search).has('debug');
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -60,11 +63,13 @@ function start() {
   if (storage.onboarded) scene.player.setLook(storage.look);
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
+  const events = createEventManager({ enabled: ['aurora', 'meteor'] });
   const effects = {
     sky: createSky(calm),
     lights: createLights(scene, calm),
     particles: createParticles(scene, calm),
     snow: createSnow(calm),
+    eventsFx: createEventsFx(calm),
     badges: createBadges(placeBadges(scene.objects), calm),
   };
   // Over the head of the user's character while it is looking at something.
@@ -180,7 +185,7 @@ function start() {
     previewRoot: document.getElementById('photo-preview'),
     fullRoot: document.getElementById('photo-full'),
     controls,
-    captureFrame: () => renderer.capture(scene, effects, lastTime),
+    captureFrame: () => renderer.capture(scene, effects, lastTime, { eventState: events.state }),
     getPlayerName: () => storage.name,
     photos,
     onOpenGallery: () => gallery.open(),
@@ -352,20 +357,29 @@ function start() {
     guide.update(dt, syncBubble());
     // Indoors the village is fully covered: draw only the room.
     if (bedroom.isOpen) {
+      eventBanner.hidden = true;
       bedroom.update(dt);
       return;
     }
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);
     const begin = performance.now();
+    events.update(dt, { paused: windowOpen() });
+    const eventState = events.state;
+    const showBanner = Boolean(eventState.banner && !windowOpen() && !photoMode.isActive);
+    eventBanner.hidden = !showBanner;
+    if (showBanner && eventBanner.textContent !== eventState.banner) {
+      eventBanner.textContent = eventState.banner;
+    }
     if (!calm) {
       scene.actors.update(dt);
       scene.pip.update(dt, { talking: !!guide.line });
       walker.update(dt, { paused: windowOpen() || photoMode.isActive });
     }
     effects.particles.update(dt);
+    effects.eventsFx.update(dt, eventState);
     effects.snow.update(dt);
-    renderer.draw(scene, effects, time, { clean: photoMode.isActive });
+    renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
     cost += performance.now() - begin;
     frames += 1;
     if (dt > 0) fps += (1 / dt - fps) * 0.08;
@@ -386,7 +400,7 @@ function start() {
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
     nameModal, noticeModal, photoMode, gallery, storage, photos, treeStorage, snowmanStorage,
-    walker, guide, badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
+    events, walker, guide, badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };
 }
 

@@ -1332,3 +1332,23 @@ html, body {
   color: #241639;
 }
 .snowman-field .name-input { margin-top: 0; text-align: left; }
+
+/* Phase 3 Step 3: Compact non-blocking Special Event banner */
+#event-banner {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100vw - 32px);
+  padding: 6px 14px;
+  font: 700 13.5px/1.3 system-ui, -apple-system, sans-serif;
+  text-align: center;
+  color: #fff1b4;
+  background: rgba(14, 24, 66, 0.88);
+  border: 2px solid #ffd35a;
+  box-shadow: 0 3px 0 #060a22;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

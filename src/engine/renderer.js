@@ -40,7 +40,7 @@ export class Renderer {
     this.invalidate();
   }
 
-  draw(scene, effects, time, { clean = false } = {}) {
+  draw(scene, effects, time, { clean = false, eventState = null } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const key = `${left},${top},${w},${h}`;
     const moved = key !== this.viewKey;
@@ -52,7 +52,7 @@ export class Renderer {
     if (moved) this.fitSky(top, h);
     if (!this.skyCanvas.hidden && (moved || time >= this.nextSky)) {
       this.nextSky = time + SKY_INTERVAL;
-      effects.sky.draw(this.sky, left, top, w, h, time);
+      effects.sky.draw(this.sky, left, top, w, h, time, eventState);
     }
 
     // Camera moves always redraw; otherwise large views take every other frame.
@@ -65,13 +65,14 @@ export class Renderer {
     this.drawActors(scene, left, top, w, h, clean);
     if (!clean && effects.visitMark) effects.visitMark.draw(this.fx, left, top);
     effects.particles.draw(this.fx, left, top, w, h);
+    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState);
     // On dense screens a 1px flake at scale 1 is too small to see.
     effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
   }
 
   // Captures the current viewport at art resolution without UI markers (badges,
   // gold ring, visit mark, or Pip's speech icon).
-  capture(scene, effects, time) {
+  capture(scene, effects, time, { eventState = null } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const out = document.createElement('canvas');
     out.width = w;
@@ -84,7 +85,7 @@ export class Renderer {
     this.viewKey = `${left},${top},${w},${h}`;
     this.fitSky(top, h);
     if (!this.skyCanvas.hidden) {
-      effects.sky.draw(this.sky, left, top, w, h, time);
+      effects.sky.draw(this.sky, left, top, w, h, time, eventState);
       g.drawImage(this.skyCanvas, 0, 0);
     } else {
       g.fillStyle = '#0d1045';
@@ -95,6 +96,7 @@ export class Renderer {
     effects.lights.drawLive(this.fx, left, top, w, h, time);
     this.drawActors(scene, left, top, w, h, true);
     effects.particles.draw(this.fx, left, top, w, h);
+    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState);
     effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
     g.drawImage(this.canvases[2], 0, 0);
     return out;

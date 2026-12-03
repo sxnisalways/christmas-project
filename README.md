@@ -1,5 +1,14 @@
 # Christmas Wonderland
 
+0.13 (Phase 4, Community, Visitors & Shared World): offline-first Supabase
+backend layer (`001_phase4_schema.sql`, `BACKEND_SETUP.md`, zero-dependency REST
+client, Anonymous Auth, RLS, `?mock=1` local preview), player bio on Character
+Card, Visitors System (online roster panel, choose 4–6 visitors to walk in the
+village with floating name tags & Read-Only Visitor Profile Card), Community
+Memory Board (1 shared JPEG photo per player + village gallery), and
+copyright-free Web Audio API Christmas music-box medley (*We Wish You a Merry
+Christmas* + *Jingle Bells*), winter ambience, and activity/event SFX. Christmas
+Tree Decoration and Build Your Snowman remain personal per player.
 0.12 (Phase 3, Activities, Events & World Experience): interactive Christmas
 Tree Decorator (5 categories, live preview, persisted in `cw.v1.tree`), Build
 Your Snowman (7 part categories + custom name & message, persisted in
@@ -42,6 +51,8 @@ ES modules do not load from `file://`, so serve the folder:
 
 - Same computer: open http://localhost:8000
 - iPad or phone on the same Wi-Fi: open http://COMPUTER-IP:8000
+- Local community preview (mock visitors & board): open http://localhost:8000/?mock=1
+- Live Supabase backend: see `BACKEND_SETUP.md`
 - No computer: upload the folder to any static host (for example GitHub Pages).
 
 Add `?debug` to the address to see frame rate, draw time and canvas size.
@@ -53,57 +64,61 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
 | Look around| drag       | drag, arrow keys        |
 | Zoom       | pinch, + - | wheel, `+` `-`          |
 | Re-center  | star button| star button, `0`        |
+| Visitors Panel | top-left `ผู้มาเยือน` button | click; `Esc` closes |
+| Music & Volume | top-left `♫` button | click; `Esc` closes |
 | Photo mode | camera button | click; `Esc` exits   |
-| Memory Board | tap it or its badge | click; `Esc` closes |
+| Memory Board (Personal + Community) | tap it or its badge | click; `Esc` closes |
 | Christmas Tree Decorator | tap the tree or its badge | click; `Esc` closes |
 | Build Your Snowman | tap the snowman or its badge | click; `Esc` closes |
 | Pip's tips   | tap Pip; tap the bubble to go on | click |
 | Character card & gallery | tap your own character | click; `Esc` closes |
+| Visitor Profile Card | tap a visitor or their name tag | click; `Esc` closes |
 | Bedroom      | tap the house button, the `My Home` sign, its badge or that cottage | click; `Esc` goes back |
 | Wardrobe     | tap the button or the wardrobe in the room | click |
 
 ## Structure
 
-    index.html            page shell, camera buttons, event banner and dialogs
-    styles/main.css       full-screen canvas, buttons and dialogs
+    index.html            page shell, HUD pills, camera buttons, event banner and dialogs
+    styles/main.css       full-screen canvas, HUD, buttons and dialogs
+    BACKEND_SETUP.md      Supabase setup, RLS security & backup guide
+    supabase/migrations/  001_phase4_schema.sql (players, memory_board_posts, RLS, bucket)
     src/main.js           wires everything and runs the loop
     src/config.js         tuning values and the reference-to-world conversion
+    src/net/              config.js  supabase-client.js  community.js
+    src/audio/            sound.js (Web Audio Christmas BGM, ambience & SFX)
     src/engine/           camera.js  input.js  loop.js  renderer.js  hit.js
-    src/ui/               memory-board.js (photo board and picker)
+    src/ui/               memory-board.js (personal + community photo board)
+                          visitor-panel.js (online roster, HUD pill & name tags)
                           bedroom.js (bedroom and wardrobe window)
                           modal.js (shared window behaviour)
                           closeup.js (generic object close-up window)
                           tree-decorator.js (Christmas tree decoration studio)
                           snowman-builder.js (Build Your Snowman studio)
                           pip-bubble.js (Pip's speech bubble)
-                          profile-card.js (character card window)
-                          name-modal.js (nickname entry and storage notice)
+                          profile-card.js (player & visitor profile card)
+                          name-modal.js (nickname, bio & storage notice)
                           photo-mode.js (photo HUD, preview and full notice)
-                          gallery.js (6-slot gallery, viewer and delete confirm)
+                          gallery.js (6-slot gallery, viewer & community photo viewer)
     src/art/              palette.js  painter.js  font.js  characters.js
                           buildings.js  trees.js (giant tree + custom ornaments)
                           snowman.js (modular custom snowman renderer)
                           sleigh.js (Santa sleigh & reindeer frames)
                           props.js  ground.js  room.js (bedroom)  home-sign.js
                           pip.js (Pip frames incl. happy & lookUp)
-                          ring.js (player's ring)  badge.js (activity badge)
-                          visit-mark.js (sign over the player's head)
+                          ring.js (player gold & visitor frost rings)
+                          badge.js (activity badge)  visit-mark.js
                           card-art.js (card icons and pictures)
                           memory-card.js (PNG Memory Card export)
     src/world/            layout.js (village data)  scene.js (assembly)
                           actors.js (villagers + event reactions)
+                          visitors.js (displayed online visitors + display limits)
                           player.js (player)  outfit.js (wardrobe choices)
-                          walker.js (player behaviour)  walkmap.js (where
-                          the player may walk)
-                          activities.js (activity points)  visits.js
-                          (where the player stands to look)
-                          pip.js (Pip's behaviour + reactions)
-                          guide.js (Pip's words + event/activity comments)
-                          bridge.js  clearings.js
-                          profile.js (card data builder)
-                          storage.js (player profile localStorage)
+                          walker.js (autonomous walking)  walkmap.js
+                          activities.js  visits.js  pip.js  guide.js
+                          bridge.js  clearings.js  profile.js
+                          storage.js (profile + bio localStorage)
                           photos.js (gallery and board localStorage)
-                          decorations.js (tree & snowman localStorage)
+                          decorations.js (personal tree & snowman localStorage)
                           events.js (Special Events scheduler)
     src/effects/          sky.js  lights.js  particles.js  snow.js
                           events-fx.js (Aurora, Meteor, Santa, Snowstorm overlays)

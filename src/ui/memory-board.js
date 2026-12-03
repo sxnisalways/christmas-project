@@ -177,7 +177,7 @@ export function createMemoryBoard(root, {
     communityError = '';
     renderCommunity();
     try {
-      communityPosts = await community.fetchBoardPosts({ limit: 24 });
+      communityPosts = await community.fetchBoardPosts({ limit: 50 });
     } catch {
       communityError = 'โหลดบอร์ดชุมชนไม่สำเร็จ ลองกดรีเฟรชอีกครั้งนะ';
     } finally {

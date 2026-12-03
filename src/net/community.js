@@ -256,6 +256,15 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         body: buildProfilePayload(online),
         keepalive,
       });
+      if (client.userId) {
+        // Keep the player's shared Memory Board card name in sync if they have one.
+        client.rest(`memory_board_posts?user_id=eq.${encodeURIComponent(client.userId)}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: { nickname: storage.name, updated_at: new Date().toISOString() },
+          keepalive,
+        }).catch(() => {});
+      }
       setStatus('online');
       return true;
     } catch {

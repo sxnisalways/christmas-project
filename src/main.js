@@ -397,7 +397,10 @@ function start() {
     if (dt > 0) fps += (1 / dt - fps) * 0.08;
     if (frames === 90) {
       const average = cost / frames;
-      if (average > 18) effects.snow.reduce();
+      if (average > 18) {
+        effects.snow.reduce();
+        effects.eventsFx.reduce();
+      }
       if (showDebug) {
         debug.hidden = false;
         debug.textContent = `fps ${fps.toFixed(0)}  draw ${average.toFixed(1)} ms\n`

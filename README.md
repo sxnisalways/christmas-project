@@ -1,5 +1,12 @@
 # Christmas Wonderland
 
+0.12 (Phase 3, Activities, Events & World Experience): interactive Christmas
+Tree Decorator (5 categories, live preview, persisted in `cw.v1.tree`), Build
+Your Snowman (7 part categories + custom name & message, persisted in
+`cw.v1.snowman`), periodic Special Events (Aurora, Meteor Shower, Santa Arrives
+with flying sleigh & reindeer, Snowstorm) every 40–65 seconds with villager and
+Pip reactions, updated Pip tips/expressions, and clean Memory Moment capture
+across all activities and events.
 0.11 (Phase 2, Personal Memories): player profile (nickname, outfit, join date)
 saved in `localStorage`; first-time onboarding (Pip greeting -> nickname ->
 bedroom wardrobe -> village tips) and returning-player welcome; photo mode with
@@ -48,7 +55,8 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
 | Re-center  | star button| star button, `0`        |
 | Photo mode | camera button | click; `Esc` exits   |
 | Memory Board | tap it or its badge | click; `Esc` closes |
-| Tree or snowman close-up | tap it or its badge | click; `Esc` closes |
+| Christmas Tree Decorator | tap the tree or its badge | click; `Esc` closes |
+| Build Your Snowman | tap the snowman or its badge | click; `Esc` closes |
 | Pip's tips   | tap Pip; tap the bubble to go on | click |
 | Character card & gallery | tap your own character | click; `Esc` closes |
 | Bedroom      | tap the house button, the `My Home` sign, its badge or that cottage | click; `Esc` goes back |
@@ -56,7 +64,7 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
 
 ## Structure
 
-    index.html            page shell, camera buttons and dialogs
+    index.html            page shell, camera buttons, event banner and dialogs
     styles/main.css       full-screen canvas, buttons and dialogs
     src/main.js           wires everything and runs the loop
     src/config.js         tuning values and the reference-to-world conversion
@@ -64,33 +72,43 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
     src/ui/               memory-board.js (photo board and picker)
                           bedroom.js (bedroom and wardrobe window)
                           modal.js (shared window behaviour)
-                          closeup.js (tree and snowman window)
+                          closeup.js (generic object close-up window)
+                          tree-decorator.js (Christmas tree decoration studio)
+                          snowman-builder.js (Build Your Snowman studio)
                           pip-bubble.js (Pip's speech bubble)
                           profile-card.js (character card window)
                           name-modal.js (nickname entry and storage notice)
                           photo-mode.js (photo HUD, preview and full notice)
                           gallery.js (6-slot gallery, viewer and delete confirm)
     src/art/              palette.js  painter.js  font.js  characters.js
-                          buildings.js  trees.js  props.js  ground.js
-                          room.js (bedroom)  home-sign.js  pip.js
+                          buildings.js  trees.js (giant tree + custom ornaments)
+                          snowman.js (modular custom snowman renderer)
+                          sleigh.js (Santa sleigh & reindeer frames)
+                          props.js  ground.js  room.js (bedroom)  home-sign.js
+                          pip.js (Pip frames incl. happy & lookUp)
                           ring.js (player's ring)  badge.js (activity badge)
                           visit-mark.js (sign over the player's head)
                           card-art.js (card icons and pictures)
                           memory-card.js (PNG Memory Card export)
     src/world/            layout.js (village data)  scene.js (assembly)
-                          actors.js (villagers)  player.js (player)
-                          outfit.js (wardrobe choices)
+                          actors.js (villagers + event reactions)
+                          player.js (player)  outfit.js (wardrobe choices)
                           walker.js (player behaviour)  walkmap.js (where
                           the player may walk)
                           activities.js (activity points)  visits.js
                           (where the player stands to look)
-                          pip.js (Pip's behaviour)  guide.js (Pip's words)
+                          pip.js (Pip's behaviour + reactions)
+                          guide.js (Pip's words + event/activity comments)
                           bridge.js  clearings.js
                           profile.js (card data builder)
                           storage.js (player profile localStorage)
                           photos.js (gallery and board localStorage)
+                          decorations.js (tree & snowman localStorage)
+                          events.js (Special Events scheduler)
     src/effects/          sky.js  lights.js  particles.js  snow.js
+                          events-fx.js (Aurora, Meteor, Santa, Snowstorm overlays)
     tools/check-layout.mjs  optional layout check (needs Node)
+    tools/build.py          single-file HTML bundler (needs Python + esbuild)
 
 ## How it renders
 

@@ -16,6 +16,7 @@ export function createEventsFx(calm) {
   let meteorCooldown = 0.6;
   let trailClock = 0;
   let clock = 0;
+  let lite = false;
 
   function spawnMeteor() {
     meteors.push({
@@ -40,12 +41,13 @@ export function createEventsFx(calm) {
   }
 
   return {
+    reduce() { lite = true; },
     update(dt, eventState) {
       clock += dt;
       const isMeteor = eventState && eventState.id === 'meteor' && eventState.strength > 0.2;
       if (isMeteor && !calm) {
         meteorCooldown -= dt;
-        if (meteorCooldown <= 0 && meteors.length < MAX_METEORS) {
+        if (meteorCooldown <= 0 && meteors.length < (lite ? 1 : MAX_METEORS)) {
           spawnMeteor();
           meteorCooldown = 2.2 + Math.random() * 2.0;
         }
@@ -62,7 +64,8 @@ export function createEventsFx(calm) {
       const isSanta = eventState && eventState.id === 'santa';
       if (isSanta && !calm) {
         trailClock += dt;
-        if (trailClock >= 0.09 && trail.length < MAX_TRAIL) {
+        const maxTrail = lite ? 8 : MAX_TRAIL;
+        if (trailClock >= (lite ? 0.16 : 0.09) && trail.length < maxTrail) {
           trailClock = 0;
           trail.push({
             progress: eventState.progress,
@@ -103,7 +106,8 @@ export function createEventsFx(calm) {
         if (!calm) {
           ctx.fillStyle = '#eef6ff';
           ctx.globalAlpha = 0.24 * eventState.strength;
-          for (let i = 0; i < 14; i++) {
+          const streakCount = lite ? 6 : 14;
+          for (let i = 0; i < streakCount; i++) {
             const sx = Math.round(((clock * (200 + i * 17) + i * 113) % (w + 180)) - 90);
             const sy = Math.round(((i * 67 + clock * 48) % (h + 40)) - 20);
             const len = 30 + (i % 3) * 14;

@@ -1,6 +1,13 @@
 // Nickname entry modal (used during first-time onboarding and when editing from
 // the character card) and a compact notice modal (shown when storage cannot save).
-import { clampNameInput, DEFAULT_NAME, MAX_NAME_LENGTH } from '../world/storage.js';
+import {
+  clampBioInput,
+  clampNameInput,
+  DEFAULT_BIO,
+  DEFAULT_NAME,
+  MAX_BIO_LENGTH,
+  MAX_NAME_LENGTH,
+} from '../world/storage.js';
 
 export function createNameModal(root) {
   const title = root.querySelector('#name-title');
@@ -19,9 +26,11 @@ export function createNameModal(root) {
   let returnFocus = null;
 
   function syncCount() {
-    const clamped = clampNameInput(input.value);
+    const isBio = mode === 'bio';
+    const maxLen = isBio ? MAX_BIO_LENGTH : MAX_NAME_LENGTH;
+    const clamped = isBio ? clampBioInput(input.value) : clampNameInput(input.value);
     if (clamped !== input.value) input.value = clamped;
-    count.textContent = `${Array.from(input.value).length}/${MAX_NAME_LENGTH}`;
+    count.textContent = `${Array.from(input.value).length}/${maxLen}`;
   }
 
   function close() {
@@ -65,7 +74,7 @@ export function createNameModal(root) {
     if (!fromKeyboard && !started) return;
     if (e.target.closest('[data-cancel]')) {
       finishCancel();
-    } else if (mode === 'edit' && e.target === root && started && started.target === root
+    } else if (mode !== 'first' && e.target === root && started && started.target === root
       && Math.hypot(e.clientX - started.x, e.clientY - started.y) < 10) {
       finishCancel();
     }
@@ -87,18 +96,29 @@ export function createNameModal(root) {
   }, true);
 
   function open(options = {}) {
-    mode = options.mode === 'edit' ? 'edit' : 'first';
+    mode = options.mode === 'edit' ? 'edit' : options.mode === 'bio' ? 'bio' : 'first';
     onSubmit = options.onSubmit || null;
     onCancel = options.onCancel || null;
     returnFocus = document.activeElement;
     pressed = null;
 
-    if (mode === 'edit') {
+    if (mode === 'bio') {
+      title.textContent = 'ข้อความแนะนำตัว';
+      lead.textContent = 'ข้อความสั้น ๆ ที่แสดงบนการ์ดตัวละครของคุณ';
+      hint.textContent = `สูงสุด ${MAX_BIO_LENGTH} ตัวอักษร`;
+      cancelBtn.textContent = 'ยกเลิก';
+      okBtn.textContent = 'บันทึก';
+      input.maxLength = MAX_BIO_LENGTH;
+      input.placeholder = DEFAULT_BIO;
+      input.value = clampBioInput(options.initial || '');
+    } else if (mode === 'edit') {
       title.textContent = 'แก้ชื่อเล่น';
       lead.textContent = 'ชื่อนี้จะอยู่บนการ์ดตัวละครและรูปถ่าย';
       hint.textContent = `สูงสุด ${MAX_NAME_LENGTH} ตัวอักษร`;
       cancelBtn.textContent = 'ยกเลิก';
       okBtn.textContent = 'บันทึก';
+      input.maxLength = MAX_NAME_LENGTH;
+      input.placeholder = DEFAULT_NAME;
       input.value = clampNameInput(options.initial || '');
     } else {
       title.textContent = 'ตั้งชื่อเล่นของคุณ';
@@ -106,14 +126,15 @@ export function createNameModal(root) {
       hint.textContent = 'แก้ทีหลังได้';
       cancelBtn.textContent = 'ข้าม';
       okBtn.textContent = 'ตกลง';
+      input.maxLength = MAX_NAME_LENGTH;
+      input.placeholder = DEFAULT_NAME;
       input.value = clampNameInput(options.initial || '');
     }
-    input.placeholder = DEFAULT_NAME;
     syncCount();
 
     root.hidden = false;
     input.focus({ preventScroll: true });
-    if (mode === 'edit' && input.value) {
+    if (mode !== 'first' && input.value) {
       try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* ignore */ }
     }
   }

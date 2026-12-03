@@ -1,0 +1,370 @@
+// Community & Online Presence service (Phase 4).
+// Supports three modes transparently:
+//   - 'supabase': live backend when BACKEND_CONFIG / window.CW_BACKEND is configured
+//   - 'offline':  default when unconfigured (0 network requests, 0 console errors)
+//   - 'mock':     local test mode (?mock=1 or enableMock()) for verifying Visitors & Board
+import { formatThaiDate, sanitizeBio, sanitizeLook, sanitizeName, todayIso } from '../world/storage.js';
+import { isBackendConfigured, resolveBackendConfig } from './config.js';
+import { createSupabaseClient } from './supabase-client.js';
+
+const HEARTBEAT_MS = 45000;
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+
+const MOCK_VISITORS = [
+  {
+    user_id: 'mock-merry',
+    nickname: 'Merry',
+    bio: 'ชอบดูแสงเหนือกับซานต้ามาก!',
+    look: { hair: '#e2bd7a', coat: '#c63d4f', legs: '#8e2742', style: 'long', hat: 'santa', scarf: '#f7ece8' },
+    joined_date: '2026-12-01',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-snowy',
+    nickname: 'Snowy',
+    bio: 'ปั้นตุ๊กตาหิมะอยู่หน้าบอร์ดนะ',
+    look: { hair: '#cfcbe8', coat: '#5a6fd0', legs: '#2f2c50', style: 'short', hat: 'beanie', scarf: '#f7ece8' },
+    joined_date: '2026-12-02',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-winter',
+    nickname: 'Winter',
+    bio: 'Merry Christmas ทุกคน!',
+    look: { hair: '#5a468a', coat: '#8f6ad0', legs: '#3a3560', style: 'twin', hat: 'antlers', scarf: '#ffd35a' },
+    joined_date: '2026-11-29',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-cookie',
+    nickname: 'Cookie',
+    bio: 'แวะกินขนมที่ Bakery กันไหม',
+    look: { hair: '#a8603c', coat: '#3f8f6a', legs: '#5c3a2e', style: 'short', hat: false, scarf: '#d23f4c' },
+    joined_date: '2026-12-01',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-noel',
+    nickname: 'Noel',
+    bio: 'รอฝนดาวตกคืนนี้อยู่เลย',
+    look: { hair: '#241b33', coat: '#e87a96', legs: '#3a3560', style: 'long', hat: 'beanie', scarf: '#6a5cae' },
+    joined_date: '2026-11-30',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-jingle',
+    nickname: 'Jingle',
+    bio: 'ชุดเรนเดียร์พร้อมแล้ว!',
+    look: { hair: '#6b3a2e', coat: '#8a5a3c', legs: '#5c3a2e', style: 'short', hat: 'antlers', scarf: '#d23f4c' },
+    joined_date: '2026-12-02',
+    featured_photo_url: null,
+    is_online: true,
+  },
+  {
+    user_id: 'mock-frost',
+    nickname: 'Frost',
+    bio: 'สเก็ตน้ำแข็งสนุกมาก',
+    look: { hair: '#cfcbe8', coat: '#f7e6d8', legs: '#245c48', style: 'twin', hat: 'santa', scarf: '#2f8f5c' },
+    joined_date: '2026-12-02',
+    featured_photo_url: null,
+    is_online: true,
+  },
+];
+
+function normalizePlayerRow(row, defaultLook) {
+  const joined = typeof row.joined_date === 'string' && formatThaiDate(row.joined_date)
+    ? row.joined_date
+    : todayIso();
+  const seenMs = row.last_seen_at ? Date.parse(row.last_seen_at) : Date.now();
+  const fresh = Number.isFinite(seenMs) ? (Date.now() - seenMs) <= ONLINE_WINDOW_MS : true;
+  return {
+    id: String(row.user_id),
+    name: sanitizeName(row.nickname),
+    bio: sanitizeBio(row.bio),
+    look: sanitizeLook(row.look, defaultLook),
+    joined,
+    joinedText: formatThaiDate(joined),
+    featuredPhotoUrl: typeof row.featured_photo_url === 'string' && row.featured_photo_url.startsWith('http')
+      ? row.featured_photo_url
+      : null,
+    online: row.is_online !== false && fresh,
+  };
+}
+
+function normalizeBoardRow(row) {
+  const taken = typeof row.taken_date === 'string' && formatThaiDate(row.taken_date)
+    ? row.taken_date
+    : todayIso();
+  return {
+    userId: String(row.user_id),
+    name: sanitizeName(row.nickname),
+    photoUrl: typeof row.photo_url === 'string' ? row.photo_url : '',
+    width: Number(row.width) || 640,
+    height: Number(row.height) || 480,
+    date: taken,
+    dateText: formatThaiDate(taken),
+  };
+}
+
+export function createCommunityService({ storage, defaultLook, configOverride = null, mock = false } = {}) {
+  const configured = isBackendConfigured(configOverride);
+  const cfg = resolveBackendConfig(configOverride);
+  const client = configured ? createSupabaseClient(cfg) : null;
+
+  let mode = mock ? 'mock' : (configured ? 'supabase' : 'offline');
+  let status = mode === 'mock' ? 'mock' : (configured ? 'connecting' : 'offline');
+  let heartbeatTimer = null;
+  let started = false;
+  let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
+  let mockBoard = [];
+  const listeners = new Set();
+
+  function emit() {
+    for (const fn of listeners) {
+      try { fn(status); } catch { /* ignore */ }
+    }
+  }
+
+  function setStatus(next) {
+    if (status === next) return;
+    status = next;
+    emit();
+  }
+
+  function buildProfilePayload(online = true) {
+    return {
+      user_id: client ? client.userId : 'mock-self',
+      nickname: storage.name,
+      bio: storage.bio,
+      look: storage.look,
+      joined_date: storage.joined,
+      is_online: online,
+      last_seen_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  async function syncProfile({ online = true, keepalive = false } = {}) {
+    if (mode !== 'supabase' || !client) return false;
+    try {
+      await client.ensureSession();
+      await client.rest('players?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: buildProfilePayload(online),
+        keepalive,
+      });
+      setStatus('online');
+      return true;
+    } catch {
+      setStatus('error');
+      return false;
+    }
+  }
+
+  async function sendHeartbeat() {
+    if (mode !== 'supabase' || !client || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!client.userId) {
+      await syncProfile({ online: true });
+      return;
+    }
+    try {
+      await client.rest(`players?user_id=eq.${encodeURIComponent(client.userId)}`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: { is_online: true, last_seen_at: new Date().toISOString() },
+      });
+      setStatus('online');
+    } catch {
+      setStatus('error');
+    }
+  }
+
+  function sendOfflineBeacon() {
+    if (mode !== 'supabase' || !client || !client.userId) return;
+    client.rest(`players?user_id=eq.${encodeURIComponent(client.userId)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: { is_online: false, last_seen_at: new Date().toISOString() },
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  function handleVisibility() {
+    if (typeof document === 'undefined') return;
+    if (document.hidden) sendOfflineBeacon();
+    else sendHeartbeat();
+  }
+
+  async function start() {
+    if (started) return;
+    started = true;
+    if (mode !== 'supabase' || !client) return;
+    setStatus('connecting');
+    await syncProfile({ online: true });
+    heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', sendOfflineBeacon);
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+  }
+
+  function stop() {
+    if (!started) return;
+    started = false;
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', sendOfflineBeacon);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    }
+    sendOfflineBeacon();
+  }
+
+  async function fetchOnlinePlayers({ limit = 60 } = {}) {
+    if (mode === 'mock') {
+      return mockPlayers
+        .filter((r) => r.is_online)
+        .slice(0, limit)
+        .map((r) => normalizePlayerRow(r, defaultLook));
+    }
+    if (mode !== 'supabase' || !client) return [];
+    const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+    const selfId = client.userId;
+    const filter = selfId ? `&user_id=neq.${encodeURIComponent(selfId)}` : '';
+    const rows = await client.rest(
+      `players?select=user_id,nickname,bio,look,joined_date,featured_photo_url,is_online,last_seen_at`
+      + `&is_online=eq.true&last_seen_at=gte.${encodeURIComponent(cutoff)}${filter}`
+      + `&order=last_seen_at.desc&limit=${limit}`,
+      { auth: false },
+    );
+    setStatus('online');
+    return Array.isArray(rows) ? rows.map((r) => normalizePlayerRow(r, defaultLook)) : [];
+  }
+
+  async function fetchPlayersByIds(ids) {
+    if (!Array.isArray(ids) || !ids.length) return [];
+    if (mode === 'mock') {
+      const want = new Set(ids);
+      return mockPlayers
+        .filter((r) => want.has(r.user_id))
+        .map((r) => normalizePlayerRow(r, defaultLook));
+    }
+    if (mode !== 'supabase' || !client) return [];
+    const inList = ids.map((id) => encodeURIComponent(id)).join(',');
+    const rows = await client.rest(
+      `players?select=user_id,nickname,bio,look,joined_date,featured_photo_url,is_online,last_seen_at`
+      + `&user_id=in.(${inList})`,
+      { auth: false },
+    );
+    return Array.isArray(rows) ? rows.map((r) => normalizePlayerRow(r, defaultLook)) : [];
+  }
+
+  async function fetchBoardPosts({ limit = 24 } = {}) {
+    if (mode === 'mock') {
+      return mockBoard.slice(0, limit).map(normalizeBoardRow);
+    }
+    if (mode !== 'supabase' || !client) return [];
+    const rows = await client.rest(
+      `memory_board_posts?select=user_id,nickname,photo_url,width,height,taken_date,updated_at`
+      + `&order=updated_at.desc&limit=${limit}`,
+      { auth: false },
+    );
+    return Array.isArray(rows) ? rows.map(normalizeBoardRow) : [];
+  }
+
+  async function publishBoardPhoto({ blob, dataUrl, width, height, takenDate }) {
+    if (mode === 'mock') {
+      const row = {
+        user_id: 'mock-self',
+        nickname: storage.name,
+        photo_url: dataUrl,
+        width,
+        height,
+        taken_date: takenDate || todayIso(),
+      };
+      mockBoard = [row, ...mockBoard.filter((r) => r.user_id !== 'mock-self')];
+      return { ok: true, post: normalizeBoardRow(row) };
+    }
+    if (mode !== 'supabase' || !client) return { ok: false, reason: 'offline' };
+    await syncProfile({ online: true });
+    const uid = client.userId;
+    const objectPath = `${uid}/board.jpg`;
+    const publicUrl = await client.uploadStorage('board-photos', objectPath, blob, 'image/jpeg');
+    const cacheBusted = `${publicUrl}?t=${Date.now()}`;
+    const payload = {
+      user_id: uid,
+      nickname: storage.name,
+      photo_path: objectPath,
+      photo_url: cacheBusted,
+      width,
+      height,
+      taken_date: takenDate || todayIso(),
+      updated_at: new Date().toISOString(),
+    };
+    await client.rest('memory_board_posts?on_conflict=user_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: payload,
+    });
+    await client.rest(`players?user_id=eq.${encodeURIComponent(uid)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: { featured_photo_url: cacheBusted, updated_at: new Date().toISOString() },
+    });
+    return { ok: true, post: normalizeBoardRow(payload) };
+  }
+
+  async function removeBoardPhoto() {
+    if (mode === 'mock') {
+      mockBoard = mockBoard.filter((r) => r.user_id !== 'mock-self');
+      return true;
+    }
+    if (mode !== 'supabase' || !client || !client.userId) return false;
+    const uid = client.userId;
+    await client.rest(`memory_board_posts?user_id=eq.${encodeURIComponent(uid)}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+    await client.deleteStorage('board-photos', `${uid}/board.jpg`);
+    await client.rest(`players?user_id=eq.${encodeURIComponent(uid)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: { featured_photo_url: null, updated_at: new Date().toISOString() },
+    });
+    return true;
+  }
+
+  function enableMock(customVisitors = null) {
+    mode = 'mock';
+    if (Array.isArray(customVisitors)) mockPlayers = customVisitors;
+    setStatus('mock');
+  }
+
+  return {
+    get mode() { return mode; },
+    get status() { return status; },
+    get userId() { return mode === 'mock' ? 'mock-self' : (client ? client.userId : null); },
+    get isOnlineAvailable() { return mode === 'supabase' || mode === 'mock'; },
+    onStatus(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    start,
+    stop,
+    syncProfile,
+    fetchOnlinePlayers,
+    fetchPlayersByIds,
+    fetchBoardPosts,
+    publishBoardPhoto,
+    removeBoardPhoto,
+    enableMock,
+  };
+}

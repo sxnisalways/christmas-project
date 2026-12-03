@@ -8,6 +8,8 @@ const PROBE_KEY = 'cw.v1.probe';
 const SCHEMA_VERSION = 1;
 export const DEFAULT_NAME = 'Little Star';
 export const MAX_NAME_LENGTH = 16;
+export const DEFAULT_BIO = 'Merry Christmas!';
+export const MAX_BIO_LENGTH = 40;
 
 const THAI_MONTHS = [
   'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
@@ -35,6 +37,18 @@ export function clampNameInput(raw) {
   return Array.from(raw.replace(/[\r\n\t]/g, ' ')).slice(0, MAX_NAME_LENGTH).join('');
 }
 
+export function sanitizeBio(raw) {
+  if (typeof raw !== 'string') return DEFAULT_BIO;
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').trim();
+  const chars = Array.from(cleaned).slice(0, MAX_BIO_LENGTH).join('').trim();
+  return chars || DEFAULT_BIO;
+}
+
+export function clampBioInput(raw) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\r\n\t]/g, ' ')).slice(0, MAX_BIO_LENGTH).join('');
+}
+
 export function todayIso(now = new Date()) {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -52,7 +66,7 @@ export function formatThaiDate(iso) {
   return `${day} ${THAI_MONTHS[month - 1]} ${year}`;
 }
 
-function sanitizeLook(raw, fallback) {
+export function sanitizeLook(raw, fallback) {
   const base = { ...fallback };
   if (!raw || typeof raw !== 'object') return base;
   for (const key of LOOK_KEYS) {
@@ -89,6 +103,7 @@ export function createPlayerStorage(defaultLook, store = null) {
   let state = {
     v: SCHEMA_VERSION,
     name: DEFAULT_NAME,
+    bio: DEFAULT_BIO,
     joined: null,
     look: { ...defaultLook },
     onboarded: false,
@@ -104,6 +119,7 @@ export function createPlayerStorage(defaultLook, store = null) {
           state = {
             v: SCHEMA_VERSION,
             name: sanitizeName(parsed.name),
+            bio: sanitizeBio(parsed.bio),
             joined: typeof parsed.joined === 'string' && formatThaiDate(parsed.joined) ? parsed.joined : null,
             look: sanitizeLook(parsed.look, defaultLook),
             onboarded: parsed.onboarded === true,
@@ -135,6 +151,7 @@ export function createPlayerStorage(defaultLook, store = null) {
     get canSave() { return canSave; },
     get onboarded() { return state.onboarded; },
     get name() { return state.name; },
+    get bio() { return state.bio; },
     get joined() { return state.joined || todayIso(); },
     get joinedText() { return formatThaiDate(state.joined || todayIso()); },
     get look() { return { ...state.look }; },
@@ -146,6 +163,10 @@ export function createPlayerStorage(defaultLook, store = null) {
     },
     setName(rawName) {
       state.name = sanitizeName(rawName);
+      return persist();
+    },
+    setBio(rawBio) {
+      state.bio = sanitizeBio(rawBio);
       return persist();
     },
     setLook(look) {

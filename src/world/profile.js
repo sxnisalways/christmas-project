@@ -13,7 +13,7 @@ export function buildProfile(storage, photos = null) {
     name: storage.name,
     tag: SAMPLE_PROFILE.tag,
     joined: storage.joinedText,
-    caption: SAMPLE_PROFILE.caption,
+    caption: storage.bio,
     sample: false,
     canSave: storage.canSave,
     photoCount: photos ? photos.count : 0,

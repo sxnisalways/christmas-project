@@ -35,6 +35,7 @@ import { createPlayerStorage } from './world/storage.js';
 import { createPhotoStorage } from './world/photos.js';
 import { createTreeStorage, createSnowmanStorage } from './world/decorations.js';
 import { createEventManager } from './world/events.js';
+import { createCommunityService } from './net/community.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -47,7 +48,9 @@ function start() {
   const controls = document.getElementById('controls');
   const eventBanner = document.getElementById('event-banner');
   const debug = document.getElementById('debug');
-  const showDebug = new URLSearchParams(location.search).has('debug');
+  const params = new URLSearchParams(location.search);
+  const showDebug = params.has('debug');
+  const mockCommunity = params.get('mock') === '1';
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const camera = new Camera();
@@ -61,6 +64,12 @@ function start() {
   const storage = createPlayerStorage(scene.player.look);
   const photos = createPhotoStorage();
   if (storage.onboarded) scene.player.setLook(storage.look);
+  const community = createCommunityService({
+    storage,
+    defaultLook: scene.player.look,
+    mock: mockCommunity,
+  });
+  community.start();
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
   const events = createEventManager({ enabled: ['aurora', 'meteor', 'santa', 'snowstorm'] });
@@ -128,6 +137,7 @@ function start() {
     calm,
     onOutfitChange(look) {
       if (!storage.setLook(look)) warnCannotSave();
+      community.syncProfile();
     },
     onClose() {
       if (awaitingFirstDress) {
@@ -212,6 +222,19 @@ function start() {
         onSubmit(rawName) {
           const saved = storage.setName(rawName);
           profileCard.refresh(buildProfile(storage, photos));
+          community.syncProfile();
+          if (!saved) warnCannotSave();
+        },
+      });
+    },
+    onEditBio() {
+      nameModal.open({
+        mode: 'bio',
+        initial: storage.bio,
+        onSubmit(rawBio) {
+          const saved = storage.setBio(rawBio);
+          profileCard.refresh(buildProfile(storage, photos));
+          community.syncProfile();
           if (!saved) warnCannotSave();
         },
       });
@@ -252,6 +275,7 @@ function start() {
 
   const finishNaming = (rawName) => {
     const saved = storage.completeOnboarding(rawName, scene.player.look);
+    community.syncProfile();
     awaitingFirstDress = true;
     const enterWardrobe = () => bedroom.open({ wardrobe: true });
     if (!saved) warnCannotSave(enterWardrobe);
@@ -415,7 +439,8 @@ function start() {
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
     nameModal, noticeModal, photoMode, gallery, storage, photos, treeStorage, snowmanStorage,
-    events, walker, guide, badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
+    community, events, walker, guide, badges: effects.badges.spots, visitSpots,
+    marks: () => effects.badges.marked,
   };
 }
 

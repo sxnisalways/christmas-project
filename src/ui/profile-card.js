@@ -9,7 +9,11 @@ const DECOR = [['heart', 8, 18, 3], ['heart', 83, 22, 3], ['heart', 86, 44, 2], 
 
 const SMALLEST = 84;      // CSS px: the narrowest the photo goes to sit beside the words
 
-export function createProfileCard(root, scene, { onEditName = null, onOpenGallery = null } = {}) {
+export function createProfileCard(root, scene, {
+  onEditName = null,
+  onEditBio = null,
+  onOpenGallery = null,
+} = {}) {
   const find = (selector) => root.querySelector(selector);
   const picture = find('.card-pic');
   const backdrop = find('.card-backdrop');
@@ -20,7 +24,9 @@ export function createProfileCard(root, scene, { onEditName = null, onOpenGaller
   const info = find('.card-info');
   const titleRow = find('.card-title');
   const nameHeading = find('#card-name');
-  const editButton = find('.card-edit');
+  const editButton = find('.card-title .card-edit');
+  const bioEditButton = find('.card-bio-edit');
+  const captionSpan = find('.card-caption .card-bio-text') || find('.card-caption span');
   const galleryButton = find('.card-gallery-btn');
   const note = find('.card-note');
 
@@ -97,6 +103,9 @@ export function createProfileCard(root, scene, { onEditName = null, onOpenGaller
   if (editButton && onEditName) {
     editButton.addEventListener('click', () => onEditName());
   }
+  if (bioEditButton && onEditBio) {
+    bioEditButton.addEventListener('click', () => onEditBio());
+  }
   if (galleryButton && onOpenGallery) {
     galleryButton.addEventListener('click', () => onOpenGallery());
   }
@@ -115,7 +124,7 @@ export function createProfileCard(root, scene, { onEditName = null, onOpenGaller
 
   function applyPhoto(profile) {
     if (galleryButton) {
-      galleryButton.hidden = Boolean(profile.sample || !onOpenGallery);
+      galleryButton.hidden = Boolean(profile.sample || profile.visitor || !onOpenGallery);
       galleryButton.textContent = `แกลเลอรี (${profile.photoCount || 0}/${profile.photoMax || 6})`;
     }
     if (latestImg && profile.latestPhoto) {
@@ -136,14 +145,15 @@ export function createProfileCard(root, scene, { onEditName = null, onOpenGaller
     nameHeading.textContent = profile.name;
     find('.card-tag span').textContent = profile.tag;
     find('.card-date strong').textContent = profile.joined;
-    find('.card-caption span').textContent = profile.caption;
-    if (editButton) editButton.hidden = Boolean(profile.sample || !onEditName);
+    if (captionSpan) captionSpan.textContent = profile.caption;
+    if (editButton) editButton.hidden = Boolean(profile.sample || profile.visitor || !onEditName);
+    if (bioEditButton) bioEditButton.hidden = Boolean(profile.sample || profile.visitor || !onEditBio);
     updateNote(profile);
     // Painted on every opening, so a new outfit shows.
     const { size } = scene.actors;
     portrait.width = size.w;
     portrait.height = size.h;
-    portrait.getContext('2d').drawImage(scene.player.frames.stand, 0, 0);
+    portrait.getContext('2d').drawImage(profile.portraitCanvas || scene.player.frames.stand, 0, 0);
     applyPhoto(profile);
     modal.open();
     fit();
@@ -154,6 +164,7 @@ export function createProfileCard(root, scene, { onEditName = null, onOpenGaller
     if (root.hidden) return;
     nameHeading.textContent = profile.name;
     find('.card-date strong').textContent = profile.joined;
+    if (captionSpan) captionSpan.textContent = profile.caption;
     updateNote(profile);
     applyPhoto(profile);
     fit();

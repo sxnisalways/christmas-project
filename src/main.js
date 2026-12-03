@@ -84,7 +84,10 @@ function start() {
       const nextHidden = !audioPopover.hidden;
       audioPopover.hidden = nextHidden;
       audioBtn.setAttribute('aria-expanded', String(!nextHidden));
-      if (!nextHidden && !audio.muted) audio.unlock();
+      if (!nextHidden && !audio.muted) {
+        audio.unlock();
+        audio.play('chime');
+      }
     });
     audioPopover.addEventListener('click', (e) => e.stopPropagation());
     document.addEventListener('pointerdown', (e) => {

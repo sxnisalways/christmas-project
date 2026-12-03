@@ -204,17 +204,44 @@ export function createWalker(player, map, { spots = [], random = Math.random, ca
     if (route.length) lookAlongPath();
   }
 
+  let meetLeft = 0;
+  let meetTarget = null;
+
+  function startMeet(target, duration = 3.2) {
+    meetTarget = target;
+    meetLeft = Math.max(meetLeft, duration);
+    if (target) {
+      const dx = target.x - player.x;
+      const dy = target.y - player.y;
+      face(dx, Math.abs(dx) >= Math.abs(dy) * 0.5 ? 0 : dy);
+    }
+  }
+
   return {
-    get walking() { return route.length > 0; },
+    get walking() { return route.length > 0 && meetLeft <= 0; },
+    get interacting() { return meetLeft > 0; },
     // 'over' or 'back' during a trip across the bridge, otherwise null.
     get crossing() { return crossing; },
     // The id of the activity point being looked at, or null.
     get looking() { return looking ? looking.id : null; },
+    startMeet,
     // `paused`: a window is open over the village, so stand still.
     update(dt, { paused = false } = {}) {
       player.clock += dt;
       const blink = player.clock % 3.7 < 0.14 ? 'blink' : 'stand';
       if (!paused) {
+        if (meetLeft > 0) {
+          meetLeft = Math.max(0, meetLeft - dt);
+          if (meetTarget) {
+            const dx = meetTarget.x - player.x;
+            const dy = meetTarget.y - player.y;
+            face(dx, Math.abs(dx) >= Math.abs(dy) * 0.5 ? 0 : dy);
+          }
+          const bounce = (player.clock * 2.6 | 0) % 2 === 0 ? 'stand' : 'stepA';
+          pose(blink === 'blink' ? 'blink' : bounce);
+          if (meetLeft <= 0) meetTarget = null;
+          return;
+        }
         if (crossAfter === null) crossAfter = between(CROSS_EVERY);
         crossAfter -= dt;
         if (turning > 0) turning -= dt;

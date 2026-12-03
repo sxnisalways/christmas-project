@@ -54,6 +54,7 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
 
   let lite = false;
   const entries = new Map(); // id -> { actor, walker, sig }
+  const dismissedIds = new Set(); // visitors manually removed in this session
   let savedIds = readSavedIds(backend);
 
   function computeLimit() {
@@ -87,11 +88,12 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     saveIds(backend, savedIds);
   }
 
-  function add(profile) {
+  function add(profile, { manual = false } = {}) {
     if (!profile || !profile.id) return { ok: false, reason: 'invalid' };
     if (entries.has(profile.id)) return { ok: false, reason: 'exists' };
     if (entries.size >= computeLimit()) return { ok: false, reason: 'full' };
 
+    if (manual) dismissedIds.delete(profile.id);
     const spot = pickSpawnSpot();
     const look = { ...profile.look };
     const actor = {
@@ -101,6 +103,7 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
       joined: profile.joined || '',
       joinedText: profile.joinedText || '',
       featuredPhotoUrl: profile.featuredPhotoUrl || null,
+      online: Boolean(profile.online),
       look,
       rev: 0,
       ring: 'visitor',
@@ -122,9 +125,10 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     return { ok: true, visitor: actor };
   }
 
-  function remove(id) {
+  function remove(id, { manual = false } = {}) {
     if (!entries.has(id)) return false;
     entries.delete(id);
+    if (manual) dismissedIds.add(id);
     persist();
     return true;
   }
@@ -134,7 +138,7 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     let changed = false;
     for (const [id, entry] of [...entries.entries()]) {
       const fresh = byId.get(id);
-      if (!fresh || !fresh.online) {
+      if (!fresh) {
         entries.delete(id);
         changed = true;
         continue;
@@ -144,6 +148,7 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
       entry.actor.joined = fresh.joined || entry.actor.joined;
       entry.actor.joinedText = fresh.joinedText || entry.actor.joinedText;
       entry.actor.featuredPhotoUrl = fresh.featuredPhotoUrl || null;
+      entry.actor.online = Boolean(fresh.online);
       const nextSig = lookSignature(fresh.look);
       if (nextSig !== entry.sig) {
         entry.actor.look = { ...fresh.look };
@@ -157,13 +162,38 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     return changed;
   }
 
-  function restoreFromOnline(onlineProfiles) {
-    if (!savedIds.length || !onlineProfiles.length) return;
-    const byId = new Map(onlineProfiles.map((p) => [p.id, p]));
+  // Auto-populates the village on load & refresh:
+  // 1) Restores previously selected visitors (if still in roster)
+  // 2) Auto-fills up to the device limit: online players first, then recent offline
+  // 3) If a newly online player arrives while an offline visitor occupies a slot, swaps them in
+  function autoPopulate(roster) {
+    if (!Array.isArray(roster) || !roster.length) return;
+    syncFromProfiles(roster);
+    const limit = computeLimit();
+    const byId = new Map(roster.map((p) => [p.id, p]));
+
+    // Restore saved selection first (unless manually dismissed in this session).
     for (const id of savedIds) {
-      if (entries.size >= computeLimit()) break;
+      if (entries.size >= limit) break;
+      if (dismissedIds.has(id) || entries.has(id)) continue;
       const p = byId.get(id);
-      if (p && p.online && !entries.has(id)) add(p);
+      if (p) add(p);
+    }
+
+    // Fill remaining slots automatically (roster is already sorted online-first).
+    for (const p of roster) {
+      if (entries.size >= limit) break;
+      if (dismissedIds.has(p.id) || entries.has(p.id)) continue;
+      add(p);
+    }
+
+    // If a newly online player isn't shown yet and an offline visitor is in the scene, swap them in.
+    for (const p of roster) {
+      if (!p.online || entries.has(p.id) || dismissedIds.has(p.id)) continue;
+      const offlineEntry = [...entries.entries()].find(([, e]) => !e.actor.online);
+      if (!offlineEntry) break;
+      entries.delete(offlineEntry[0]);
+      add(p);
     }
   }
 
@@ -174,12 +204,14 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     get ids() { return [...entries.keys()]; },
     has(id) { return entries.has(id); },
     get(id) { const e = entries.get(id); return e ? e.actor : null; },
+    walkerOf(id) { const e = entries.get(id); return e ? e.walker : null; },
     add,
     remove,
     clear() { entries.clear(); persist(); },
     reduce() { lite = true; },
     syncFromProfiles,
-    restoreFromOnline,
+    autoPopulate,
+    restoreFromOnline: autoPopulate,
     update(dt, { paused = false } = {}) {
       for (const entry of entries.values()) {
         entry.walker.update(dt, { paused });

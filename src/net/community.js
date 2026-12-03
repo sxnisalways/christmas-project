@@ -74,6 +74,24 @@ const MOCK_VISITORS = [
     featured_photo_url: null,
     is_online: true,
   },
+  {
+    user_id: 'mock-cocoa',
+    nickname: 'Cocoa',
+    bio: 'แวะมาชิมโกโก้ร้อนแล้วกลับบ้านนะ',
+    look: { hair: '#6b3a2e', coat: '#8a5a3c', legs: '#3a3560', style: 'long', hat: 'beanie', scarf: '#ffd35a' },
+    joined_date: '2026-11-28',
+    featured_photo_url: null,
+    is_online: false,
+  },
+  {
+    user_id: 'mock-holly',
+    nickname: 'Holly',
+    bio: 'แต่งต้นคริสต์มาสเสร็จแล้ว!',
+    look: { hair: '#241b33', coat: '#3f8f6a', legs: '#8e2742', style: 'short', hat: 'santa', scarf: '#d23f4c' },
+    joined_date: '2026-11-30',
+    featured_photo_url: null,
+    is_online: false,
+  },
 ];
 
 function normalizePlayerRow(row, defaultLook) {
@@ -337,22 +355,23 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   async function fetchOnlinePlayers({ limit = 60 } = {}) {
     if (mode === 'mock') {
       return mockPlayers
-        .filter((r) => r.is_online)
         .slice(0, limit)
-        .map((r) => normalizePlayerRow(r, defaultLook));
+        .map((r) => normalizePlayerRow(r, defaultLook))
+        .sort((a, b) => Number(b.online) - Number(a.online));
     }
     if (mode !== 'supabase' || !client) return [];
-    const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
     const selfId = client.userId;
     const filter = selfId ? `&user_id=neq.${encodeURIComponent(selfId)}` : '';
     const rows = await client.rest(
       `players?select=user_id,nickname,bio,look,joined_date,featured_photo_url,is_online,last_seen_at`
-      + `&is_online=eq.true&last_seen_at=gte.${encodeURIComponent(cutoff)}${filter}`
-      + `&order=last_seen_at.desc&limit=${limit}`,
+      + `${filter}&order=last_seen_at.desc&limit=${limit}`,
       { auth: false },
     );
     setStatus('online');
-    return Array.isArray(rows) ? rows.map((r) => normalizePlayerRow(r, defaultLook)) : [];
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .map((r) => normalizePlayerRow(r, defaultLook))
+      .sort((a, b) => Number(b.online) - Number(a.online));
   }
 
   async function fetchPlayersByIds(ids) {

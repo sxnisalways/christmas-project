@@ -1658,5 +1658,62 @@ html, body {
   color: #ffd35a;
 }
 
+/* Visitor online/recent badges & autonomous encounter greeting bubbles */
+.visitor-online-dot.recent { background: #8e96b8; }
+.visitor-status-pill {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.visitor-status-pill.online {
+  color: #184d2a;
+  background: #c8f7d4;
+}
+.visitor-status-pill.recent {
+  color: #4b4768;
+  background: #e6e3f2;
+}
+
+#encounter-bubbles {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+.greet-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px;
+  font: 700 12px/1.25 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #fffdf7;
+  border: 2px solid #241639;
+  box-shadow: 0 2px 0 rgba(36, 22, 57, 0.35);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: greet-pop 0.18s ease-out;
+}
+.greet-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid #241639;
+}
+@keyframes greet-pop {
+  from { opacity: 0; scale: 0.85; }
+  to { opacity: 1; scale: 1; }
+}
+
+
 
 

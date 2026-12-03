@@ -62,10 +62,13 @@ export function createVisitorPanel({
     const shown = visitors.count;
     const limit = visitors.limit;
     const full = shown >= limit;
-    const onlineCount = roster.length;
+    const onlineCount = roster.filter((p) => p.online).length;
+    const recentCount = roster.length - onlineCount;
 
     if (summaryEl) {
-      summaryEl.textContent = `ออนไลน์ตอนนี้ ${onlineCount} คน · แสดงในหมู่บ้าน ${shown}/${limit}`;
+      summaryEl.textContent = recentCount > 0
+        ? `ออนไลน์ ${onlineCount} · แวะมาล่าสุด ${recentCount} · ในฉาก ${shown}/${limit}`
+        : `ออนไลน์ตอนนี้ ${onlineCount} คน · แสดงในหมู่บ้าน ${shown}/${limit}`;
     }
 
     listEl.textContent = '';
@@ -93,7 +96,7 @@ export function createVisitorPanel({
 
     if (!roster.length) {
       stateEl.hidden = false;
-      stateEl.textContent = 'ยังไม่มีผู้มาเยือนคนอื่นออนไลน์ตอนนี้';
+      stateEl.textContent = 'ยังไม่มีผู้มาเยือนคนอื่นในหมู่บ้านตอนนี้';
       syncButton();
       return;
     }
@@ -120,12 +123,15 @@ export function createVisitorPanel({
       const topLine = document.createElement('div');
       topLine.className = 'visitor-name-line';
       const dot = document.createElement('span');
-      dot.className = 'visitor-online-dot';
+      dot.className = person.online ? 'visitor-online-dot' : 'visitor-online-dot recent';
       dot.setAttribute('aria-hidden', 'true');
       const nameEl = document.createElement('strong');
       nameEl.className = 'visitor-name';
       nameEl.textContent = person.name;
-      topLine.append(dot, nameEl);
+      const statusBadge = document.createElement('span');
+      statusBadge.className = person.online ? 'visitor-status-pill online' : 'visitor-status-pill recent';
+      statusBadge.textContent = person.online ? 'ออนไลน์' : 'แวะมาล่าสุด';
+      topLine.append(dot, nameEl, statusBadge);
 
       const bioEl = document.createElement('span');
       bioEl.className = 'visitor-bio';
@@ -147,9 +153,9 @@ export function createVisitorPanel({
 
       btn.addEventListener('click', () => {
         if (visitors.has(person.id)) {
-          visitors.remove(person.id);
+          visitors.remove(person.id, { manual: true });
         } else {
-          visitors.add(person);
+          visitors.add(person, { manual: true });
         }
         render();
       });
@@ -161,7 +167,7 @@ export function createVisitorPanel({
     syncButton();
   }
 
-  async function refreshRoster({ restore = false } = {}) {
+  async function refreshRoster({ autoFill = false } = {}) {
     if (!community.isOnlineAvailable) {
       roster = [];
       render();
@@ -173,7 +179,7 @@ export function createVisitorPanel({
     try {
       const list = await community.fetchOnlinePlayers({ limit: 60 });
       roster = list;
-      if (restore) visitors.restoreFromOnline(list);
+      if (autoFill) visitors.autoPopulate(list);
       else visitors.syncFromProfiles(list);
     } catch {
       errorMsg = 'โหลดรายชื่อไม่สำเร็จ ลองกดรีเฟรชอีกครั้งนะ';
@@ -184,11 +190,12 @@ export function createVisitorPanel({
   }
 
   async function syncDisplayedVisitors() {
-    if (!community.isOnlineAvailable || !visitors.count) return;
+    if (!community.isOnlineAvailable) return;
     if (typeof document !== 'undefined' && document.hidden) return;
     try {
-      const fresh = await community.fetchPlayersByIds(visitors.ids);
-      visitors.syncFromProfiles(fresh);
+      const list = await community.fetchOnlinePlayers({ limit: 60 });
+      roster = list;
+      visitors.autoPopulate(list);
       syncButton();
       if (modal.isOpen) render();
     } catch { /* keep current actors gracefully on transient network failure */ }
@@ -258,7 +265,7 @@ export function createVisitorPanel({
   function startSync() {
     syncButton();
     if (community.isOnlineAvailable) {
-      refreshRoster({ restore: true });
+      refreshRoster({ autoFill: true });
       sceneTimer = setInterval(syncDisplayedVisitors, SCENE_SYNC_MS);
     }
   }

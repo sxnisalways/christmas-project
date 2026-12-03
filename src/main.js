@@ -37,6 +37,7 @@ import { createTreeStorage, createSnowmanStorage } from './world/decorations.js'
 import { createEventManager } from './world/events.js';
 import { createCommunityService } from './net/community.js';
 import { createVisitors } from './world/visitors.js';
+import { createEncounters } from './world/encounters.js';
 import { createVisitorPanel } from './ui/visitor-panel.js';
 import { createSoundEngine } from './audio/sound.js';
 
@@ -326,14 +327,14 @@ function start() {
     if (!visitor) return;
     profileCard.show({
       name: visitor.name,
-      tag: 'ผู้มาเยือนออนไลน์',
+      tag: visitor.online ? 'ผู้มาเยือนออนไลน์' : 'เพื่อนที่แวะมาเยือน',
       joined: visitor.joinedText || '',
       caption: visitor.bio || 'Merry Christmas!',
       visitor: true,
       portraitCanvas: visitor.frames.stand,
       latestPhoto: visitor.featuredPhotoUrl ? { dataUrl: visitor.featuredPhotoUrl } : null,
       onRemoveVisitor() {
-        scene.visitors.remove(visitor.id);
+        scene.visitors.remove(visitor.id, { manual: true });
         if (visitorPanel) visitorPanel.syncButton();
       },
     });
@@ -348,6 +349,13 @@ function start() {
     onSelectVisitor: openVisitorCard,
   });
   visitorPanel.startSync();
+
+  const encounters = createEncounters({
+    scene,
+    playerWalker: walker,
+    labelsRoot: document.getElementById('encounter-bubbles'),
+    onPlayerMeet: () => audio.play('chime'),
+  });
 
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
@@ -508,6 +516,7 @@ function start() {
       closeAudioPopover();
       audio.setEnvironment({ indoors: true, storm: 0 });
       visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
+      encounters.syncBubbles({ hidden: true, project: (v) => around(v, 11, 41, 0) });
       bedroom.update(dt);
       return;
     }
@@ -538,6 +547,7 @@ function start() {
     if (!calm) {
       scene.actors.update(dt, eventState);
       scene.pip.update(dt, { talking: !!guide.line, eventState });
+      encounters.update(dt, { paused: pausedWalk });
       walker.update(dt, { paused: pausedWalk });
       scene.visitors.update(dt, { paused: pausedWalk });
     }
@@ -546,6 +556,10 @@ function start() {
     effects.snow.update(dt, storm);
     renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
     visitorPanel.syncLabels({
+      hidden: photoMode.isActive || windowOpen(),
+      project: (v) => around(v, 11, 41, 0),
+    });
+    encounters.syncBubbles({
       hidden: photoMode.isActive || windowOpen(),
       project: (v) => around(v, 11, 41, 0),
     });
@@ -572,8 +586,8 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
-    visitorPanel, visitors: scene.visitors, audio, nameModal, noticeModal, photoMode, gallery,
-    storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
+    visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
+    gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };
 }

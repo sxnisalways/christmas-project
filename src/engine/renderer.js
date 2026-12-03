@@ -1,0 +1,161 @@
+// Three stacked canvases keep the per-frame cost low on large views:
+//   sky    redrawn a few times a second (stars, moon, aurora)
+//   scene  ground, sorted objects and glows; redrawn only when the view changes
+//   fx     transparent; bulbs, motes, smoke and snow, redrawn every frame
+// Villagers and the player are drawn on `fx`. Where a nearer sprite covers one, those pixels are
+// erased from the villager, so the cached scene (and its glow) shows through.
+import { CONFIG } from '../config.js';
+import { paintRing } from '../art/ring.js';
+
+const SKY_INTERVAL = 0.28;   // seconds
+
+export class Renderer {
+  constructor(canvases, camera) {
+    this.camera = camera;
+    this.skyCanvas = canvases.sky;
+    this.canvases = [canvases.sky, canvases.scene, canvases.fx];
+    this.sky = canvases.sky.getContext('2d', { alpha: false });
+    this.scene = canvases.scene.getContext('2d');
+    this.fx = canvases.fx.getContext('2d');
+    this.sprites = new Map();   // villager -> composed canvas
+    this.invalidate();
+  }
+
+  invalidate() {
+    this.viewKey = '';
+    this.skipped = false;
+    this.nextSky = 0;
+  }
+
+  // Backing stores are art resolution; CSS scales them by a whole number.
+  syncSize() {
+    const { viewW, viewH, scale, dpr } = this.camera;
+    for (const canvas of this.canvases) {
+      if (canvas.width !== viewW) canvas.width = viewW;
+      if (canvas.height !== viewH) canvas.height = viewH;
+      canvas.style.width = `${viewW * scale / dpr}px`;
+      canvas.style.height = `${viewH * scale / dpr}px`;
+      canvas.getContext('2d').imageSmoothingEnabled = false;
+    }
+    this.invalidate();
+  }
+
+  draw(scene, effects, time) {
+    const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
+    const key = `${left},${top},${w},${h}`;
+    const moved = key !== this.viewKey;
+
+    if (moved) {
+      this.viewKey = key;
+      this.drawStatic(scene, effects, left, top, w, h);
+    }
+    if (moved) this.fitSky(top, h);
+    if (!this.skyCanvas.hidden && (moved || time >= this.nextSky)) {
+      this.nextSky = time + SKY_INTERVAL;
+      effects.sky.draw(this.sky, left, top, w, h, time);
+    }
+
+    // Camera moves always redraw; otherwise large views take every other frame.
+    this.skipped = !moved && w * h > CONFIG.largeViewPixels && !this.skipped;
+    if (this.skipped) return;
+
+    this.fx.clearRect(0, 0, w, h);
+    effects.lights.drawLive(this.fx, left, top, w, h, time);
+    effects.badges.draw(this.fx, left, top, time);
+    this.drawActors(scene, left, top, w, h);
+    if (effects.visitMark) effects.visitMark.draw(this.fx, left, top);
+    effects.particles.draw(this.fx, left, top, w, h);
+    // On dense screens a 1px flake at scale 1 is too small to see.
+    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
+  }
+
+  // Each villager is composed on a small canvas of its own and only redone when
+  // it moves or changes pose, so standing villagers cost one blit per frame.
+  drawActors(scene, left, top, w, h) {
+    const { size, list } = scene.actors;
+    const pad = 3;
+    const sw = size.w + pad * 2;
+    const sh = size.h + pad * 2;
+    // Pip and the player share the villagers' depth order and occlusion.
+    for (const a of [...list, scene.pip, scene.player].sort((p, q) => p.y - q.y)) {
+      const x = Math.round(a.x) - size.ax - pad;
+      const y = Math.round(a.y) - size.ay - pad;
+      if (x - left > w || y - top > h || x + sw < left || y + sh < top) continue;
+      const key = `${x},${y},${a.frame},${a.flip},${a.rev || 0}`;
+      let cached = this.sprites.get(a);
+      if (!cached) {
+        const canvas = document.createElement('canvas');
+        canvas.width = sw;
+        canvas.height = sh;
+        cached = { canvas, key: '' };
+        this.sprites.set(a, cached);
+      }
+      if (cached.key !== key) {
+        cached.key = key;
+        this.composeActor(cached.canvas.getContext('2d'), scene, a, x, y, pad);
+      }
+      this.fx.drawImage(cached.canvas, x - left, y - top);
+    }
+  }
+
+  composeActor(g, scene, a, x, y, pad) {
+    const { size } = scene.actors;
+    const { width: sw, height: sh } = g.canvas;
+    g.imageSmoothingEnabled = false;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, sw, sh);
+    // Soft contact shadow
+    g.fillStyle = 'rgba(50,30,100,0.3)';
+    g.fillRect(pad + 7, pad + size.ay - 1, 14, 3);
+    g.fillRect(pad + 9, pad + size.ay - 2, 10, 5);
+    // Under the sprite, and erased with it where something nearer is in front.
+    if (a.ring) paintRing(g, pad + size.ax, pad + size.ay);
+    g.save();
+    if (a.flip) {
+      g.translate(sw, 0);
+      g.scale(-1, 1);
+    }
+    g.drawImage(a.frames[a.frame], pad, pad);
+    g.restore();
+    g.globalCompositeOperation = 'destination-out';
+    for (const o of scene.objects) {
+      if (o.depth <= a.y + 0.5) continue;
+      if (o.x > x + sw || o.y > y + sh || o.x + o.image.width < x || o.y + o.image.height < y) continue;
+      g.drawImage(o.image, o.x - x, o.y - y);
+    }
+  }
+
+  // The snowfield hides everything below the horizon, so the sky canvas only
+  // needs to reach just past it. Fewer pixels to composite every frame.
+  fitSky(top, h) {
+    const { scale, dpr } = this.camera;
+    const reach = CONFIG.horizon - top + 24;   // mountains sit on top of it
+    this.skyCanvas.hidden = reach <= 0;
+    // Round up in steps so dragging does not reallocate on every frame.
+    const height = Math.min(h, Math.max(1, Math.ceil(reach / 64) * 64));
+    if (this.skyCanvas.height !== height) {
+      this.skyCanvas.height = height;
+      this.sky.imageSmoothingEnabled = false;
+    }
+    this.skyCanvas.style.height = `${height * scale / dpr}px`;
+  }
+
+  drawStatic(scene, effects, left, top, w, h) {
+    const ctx = this.scene;
+    ctx.clearRect(0, 0, w, h);
+    // Copy only the part of the large ground canvas that is on screen.
+    const sx = Math.max(0, left);
+    const sy = Math.max(0, top);
+    const sw = Math.min(scene.ground.width, left + w) - sx;
+    const sh = Math.min(scene.ground.height, top + h) - sy;
+    if (sw > 0 && sh > 0) ctx.drawImage(scene.ground, sx, sy, sw, sh, sx - left, sy - top, sw, sh);
+
+    for (const o of scene.objects) {
+      const x = o.x - left;
+      const y = o.y - top;
+      if (x > w || y > h || x + o.image.width < 0 || y + o.image.height < 0) continue;
+      ctx.drawImage(o.image, x, y);
+    }
+    effects.lights.drawGlows(ctx, left, top, w, h);
+  }
+}

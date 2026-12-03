@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1045">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Christmas Wonderland</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="game" role="img" aria-label="A snowy pixel art Christmas village at night: a decorated tree in the plaza with a bakery, church, ice rink, memory board, bridge and villagers"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+  </main>
+
+  <nav id="controls" aria-label="Camera">
+    <button type="button" data-action="home" aria-label="เข้าห้องนอน"><canvas width="13" height="12" aria-hidden="true"></canvas></button>
+    <button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
+    <button type="button" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
+    <button type="button" data-action="recenter" aria-label="Center on the tree">&#9733;</button>
+  </nav>
+
+  <div id="pip-bubble" lang="th" role="group" aria-label="Pip" hidden>
+    <button type="button" class="pip-next"><span class="pip-name" aria-hidden="true">Pip</span><span class="pip-text" aria-live="polite"></span></button>
+    <button type="button" class="pip-skip">ข้าม</button>
+    <span class="pip-tail" aria-hidden="true"></span>
+  </div>
+  <div id="pip-safe" aria-hidden="true"></div>
+
+  <div id="closeup" class="modal" lang="th" hidden>
+    <section class="memory-window" role="dialog" aria-modal="true" aria-labelledby="closeup-title">
+      <header>
+        <h2 id="closeup-title"></h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="closeup-view"><canvas role="img"></canvas></div>
+      <footer><button type="button" class="memory-done" data-close>ปิดหน้าต่าง</button></footer>
+    </section>
+  </div>
+
+  <div id="profile-card" class="modal" lang="th" hidden>
+    <section class="card" role="dialog" aria-modal="true" aria-labelledby="card-name">
+      <div class="card-in" tabindex="0">
+        <div class="card-pic">
+          <canvas class="card-backdrop" aria-hidden="true"></canvas>
+          <canvas class="card-me" role="img" aria-label="ตัวละครของคุณ"></canvas>
+        </div>
+        <div class="card-info">
+          <div class="card-title">
+            <canvas data-icon="crown" data-scale="3" aria-hidden="true"></canvas>
+            <h2 id="card-name"></h2>
+            <button type="button" class="card-edit" aria-label="แก้ชื่อเล่น"><canvas data-icon="pencil" data-scale="2" aria-hidden="true"></canvas></button>
+          </div>
+          <p class="card-tag"><canvas data-icon="people" data-scale="2" aria-hidden="true"></canvas><span></span></p>
+          <div class="card-date">
+            <canvas data-icon="calendar" data-scale="3" aria-hidden="true"></canvas>
+            <p><small>เข้าร่วมเมื่อ</small><strong></strong></p>
+          </div>
+        </div>
+        <div class="card-moment">
+          <div class="card-photo"><canvas role="img" aria-label="ภาพตัวละครของคุณหน้าต้นคริสต์มาส"></canvas></div>
+          <div class="card-words">
+            <p><canvas data-icon="camera" data-scale="2" aria-hidden="true"></canvas><span lang="en">Memory Moment</span></p>
+            <p class="card-caption"><canvas data-icon="pine" data-scale="2" aria-hidden="true"></canvas><span lang="en"></span><canvas data-icon="pine" data-scale="2" aria-hidden="true"></canvas></p>
+          </div>
+        </div>
+        <p class="card-note"><em>ตัวอย่าง</em> ชื่อ วันที่ และรูปนี้ยังไม่ใช่ข้อมูลจริง</p>
+      </div>
+      <canvas class="card-holly" data-icon="holly" data-scale="4" aria-hidden="true"></canvas>
+      <button type="button" class="card-x" data-close aria-label="ปิดหน้าต่าง"><canvas data-icon="close" data-scale="3" aria-hidden="true"></canvas></button>
+    </section>
+  </div>
+
+  <div id="memory-modal" hidden>
+    <section class="memory-window" role="dialog" aria-modal="true" aria-labelledby="memory-title">
+      <header>
+        <h2 id="memory-title"><span class="visually-hidden">Memory Board</span><canvas aria-hidden="true"></canvas></h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="memory-scroll" tabindex="0" lang="th">
+        <p class="memory-note">ความทรงจำและคำอวยพร (ข้อความตัวอย่าง)</p>
+        <ul></ul>
+      </div>
+      <footer><button type="button" class="memory-done" data-close lang="th">ปิดหน้าต่าง</button></footer>
+    </section>
+  </div>
+
+  <div id="bedroom" role="dialog" aria-modal="true" aria-labelledby="bedroom-title" lang="th" hidden>
+    <header>
+      <button type="button" class="room-button" data-leave>&#8592; หมู่บ้าน</button>
+      <h2 id="bedroom-title"><span class="visually-hidden" lang="en">My Bedroom</span><canvas aria-hidden="true"></canvas></h2>
+      <button type="button" class="room-button gold" data-wardrobe aria-expanded="false" aria-controls="wardrobe">แต่งตัว</button>
+    </header>
+    <div class="room-body">
+      <div class="room-view"><canvas role="img" aria-label="ห้องนอนคริสต์มาส มีเตียง เตาผิง ต้นคริสต์มาส ตู้เสื้อผ้า และตัวละครของคุณ"></canvas></div>
+      <section id="wardrobe" class="wardrobe" aria-label="ตู้เสื้อผ้า" hidden>
+        <div class="wardrobe-tabs"></div>
+        <div class="wardrobe-options"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="name-modal" class="modal" lang="th" hidden>
+    <section class="memory-window dialog-window" role="dialog" aria-modal="true" aria-labelledby="name-title">
+      <header><h2 id="name-title">ตั้งชื่อเล่นของคุณ</h2></header>
+      <form class="dialog-body" novalidate>
+        <p class="name-lead">ชื่อนี้จะอยู่บนการ์ดตัวละครและรูปถ่าย</p>
+        <input type="text" class="name-input" maxlength="16" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-labelledby="name-title">
+        <div class="name-meta">
+          <span class="name-hint">แก้ทีหลังได้</span>
+          <span class="name-count" aria-live="polite">0/16</span>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="dialog-btn soft" data-cancel>ข้าม</button>
+          <button type="submit" class="dialog-btn gold" data-ok>ตกลง</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div id="notice-modal" class="modal" lang="th" hidden>
+    <section class="memory-window dialog-window" role="dialog" aria-modal="true" aria-labelledby="notice-title">
+      <header><h2 id="notice-title"></h2></header>
+      <div class="dialog-body">
+        <p class="notice-text"></p>
+        <div class="dialog-actions">
+          <button type="button" class="dialog-btn gold" data-close>รับทราบ</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <output id="debug" hidden></output>
+  <p id="error" role="alert" hidden></p>
+  <noscript>Christmas Wonderland needs JavaScript.</noscript>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

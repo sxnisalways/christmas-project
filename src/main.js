@@ -1,0 +1,290 @@
+// Entry point: build the world once, then run the loop.
+import { CONFIG } from './config.js';
+import { Camera } from './engine/camera.js';
+import { Renderer } from './engine/renderer.js';
+import { attachInput } from './engine/input.js';
+import { startLoop } from './engine/loop.js';
+import { buildScene } from './world/scene.js';
+import { createSky } from './effects/sky.js';
+import { createLights } from './effects/lights.js';
+import { createParticles } from './effects/particles.js';
+import { createSnow } from './effects/snow.js';
+import { createHotspots } from './engine/hit.js';
+import { createWalker } from './world/walker.js';
+import { createMemoryBoard } from './ui/memory-board.js';
+import { createBedroom } from './ui/bedroom.js';
+import { paintHomeIcon } from './art/home-sign.js';
+import { createCloseup } from './ui/closeup.js';
+import { createBadges } from './art/badge.js';
+import { ACTIVITIES, placeBadges } from './world/activities.js';
+import { createGuide } from './world/guide.js';
+import { findVisitSpots } from './world/visits.js';
+import { paintVisitMark } from './art/visit-mark.js';
+import { createPipBubble } from './ui/pip-bubble.js';
+import { createProfileCard } from './ui/profile-card.js';
+import { createNameModal, createNoticeModal } from './ui/name-modal.js';
+import { buildProfile } from './world/profile.js';
+import { createPlayerStorage } from './world/storage.js';
+
+function start() {
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('game');
+  const layers = {
+    sky: document.getElementById('sky'),
+    scene: canvas,
+    fx: document.getElementById('fx'),
+  };
+  const controls = document.getElementById('controls');
+  const debug = document.getElementById('debug');
+  const showDebug = new URLSearchParams(location.search).has('debug');
+  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  const camera = new Camera();
+  const renderer = new Renderer(layers, camera);
+  const scene = buildScene();
+  const storage = createPlayerStorage(scene.player.look);
+  if (storage.onboarded) scene.player.setLook(storage.look);
+  const visitSpots = findVisitSpots(scene);
+  const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
+  const effects = {
+    sky: createSky(calm),
+    lights: createLights(scene, calm),
+    particles: createParticles(scene, calm),
+    snow: createSnow(calm),
+    badges: createBadges(placeBadges(scene.objects), calm),
+  };
+  // Over the head of the user's character while it is looking at something.
+  const mark = paintVisitMark();
+  effects.visitMark = {
+    draw(g, left, top) {
+      if (!walker.looking) return;
+      const { x, y } = scene.player;
+      g.drawImage(mark, Math.round(x) - 6 - left, Math.round(y) - 52 - top);
+    },
+  };
+
+  const resize = () => {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (!w || !h) return;
+    camera.resize(w, h, window.devicePixelRatio || 1);
+    renderer.syncSize();
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  // iPad Safari reports the new size late after rotating.
+  window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+  const nameModal = createNameModal(document.getElementById('name-modal'));
+  const noticeModal = createNoticeModal(document.getElementById('notice-modal'));
+  let warnedNoSave = false;
+  const warnCannotSave = (onDone = null) => {
+    if (warnedNoSave) {
+      if (onDone) onDone();
+      return;
+    }
+    warnedNoSave = true;
+    noticeModal.show(
+      'บันทึกข้อมูลไม่ได้',
+      'เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูล เกมยังเล่นได้ตามปกติ แต่ชื่อเล่นและชุดจะไม่ถูกเก็บไว้เมื่อปิดหน้านี้',
+      { onDone },
+    );
+  };
+
+  let awaitingFirstDress = false;
+  let guide = null;
+
+  // Tappable places in the village, found by their scene object.
+  const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'));
+  const bedroom = createBedroom(document.getElementById('bedroom'), scene.player, {
+    calm,
+    onOutfitChange(look) {
+      if (!storage.setLook(look)) warnCannotSave();
+    },
+    onClose() {
+      if (awaitingFirstDress) {
+        awaitingFirstDress = false;
+        guide.showAfterDress();
+      }
+    },
+  });
+  const closeup = createCloseup(document.getElementById('closeup'), { still: calm });
+  const profileCard = createProfileCard(document.getElementById('profile-card'), scene, {
+    onEditName() {
+      nameModal.open({
+        mode: 'edit',
+        initial: storage.name,
+        onSubmit(rawName) {
+          const saved = storage.setName(rawName);
+          profileCard.refresh(buildProfile(storage));
+          if (!saved) warnCannotSave();
+        },
+      });
+    },
+  });
+  // True while a window lies over the village (the bedroom is handled apart).
+  const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || profileCard.isOpen
+    || nameModal.isOpen || noticeModal.isOpen;
+  // What each activity point does. The first listed object also carries the badge.
+  const actions = { board: memoryBoard.open, home: () => bedroom.open() };
+  const hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => activity.objects
+    .map((objectId) => ({
+      objectId,
+      badge: objectId === activity.badge.on ? effects.badges.spots.find((s) => s.id === activity.id) : null,
+      open: activity.view
+        ? () => closeup.show(activity.title, scene.objects.find((o) => o.id === objectId))
+        : actions[activity.id],
+    }))));
+  const homeButton = controls.querySelector('[data-action="home"]');
+  paintHomeIcon(homeButton.querySelector('canvas'));
+  homeButton.addEventListener('click', () => bedroom.open());
+
+  const finishNaming = (rawName) => {
+    const saved = storage.completeOnboarding(rawName, scene.player.look);
+    awaitingFirstDress = true;
+    const enterWardrobe = () => bedroom.open({ wardrobe: true });
+    if (!saved) warnCannotSave(enterWardrobe);
+    else enterWardrobe();
+  };
+
+  // Pip's words, and the screen rectangles the bubble has to respect.
+  guide = createGuide({
+    returning: storage.onboarded,
+    name: storage.name,
+    onFirstHelloDone() {
+      nameModal.open({
+        mode: 'first',
+        onSubmit: finishNaming,
+        onCancel: () => finishNaming(''),
+      });
+    },
+  });
+  const pipBubble = createPipBubble(document.getElementById('pip-bubble'),
+    { homeButton, controls, guide });
+  // A rectangle of the world, given in art px, as it appears on screen.
+  const onScreen = (x0, y0, x1, y1) => {
+    const box = stage.getBoundingClientRect();
+    const perArt = camera.scale / camera.dpr;
+    const left = box.left + (x0 - camera.left) * perArt;
+    const top = box.top + (y0 - camera.top) * perArt;
+    return { left, top, right: left + (x1 - x0) * perArt, bottom: top + (y1 - y0) * perArt };
+  };
+  const around = ({ x, y }, half, up, down) => onScreen(x - half, y - up, x + half, y + down);
+  const pipRect = () => around(scene.pip, 13, 38, 2);
+  // Characters are small on phones, so their tap area is at least 44 CSS px each way.
+  const inside = (r, x, y) => {
+    const padX = Math.max(0, (44 - (r.right - r.left)) / 2);
+    const padY = Math.max(0, (44 - (r.bottom - r.top)) / 2);
+    return x >= r.left - padX && x <= r.right + padX && y >= r.top - padY && y <= r.bottom + padY;
+  };
+  const onPip = (x, y) => inside(pipRect(), x, y);
+  const playerRect = () => around(scene.player, 11, 39, 3);
+  const onPlayer = (x, y) => inside(playerRect(), x, y);
+  // Pip comes before everything on the village, except where the tap is also on
+  // the user's character and lands nearer to the middle of the character.
+  const offMiddle = (r, x, y) => Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
+  const tapsPip = (x, y) => onPip(x, y)
+    && !(onPlayer(x, y) && offMiddle(playerRect(), x, y) < offMiddle(pipRect(), x, y));
+  // What a tap on the village itself opens: the middle of an activity badge comes
+  // first, then the user's character, then the places.
+  const targetAt = (x, y) => hotspots.onBadge(x, y, stage)
+    || (onPlayer(x, y) ? { open: () => profileCard.show(buildProfile(storage)) } : null)
+    || hotspots.at(x, y, stage);
+  const syncBubble = () => {
+    const { line } = guide;
+    const marked = line && line.mark ? line.mark : [];
+    effects.badges.marked = marked;
+    if (!line) return pipBubble.sync({ line });
+    return pipBubble.sync({
+      line,
+      covered: windowOpen() || bedroom.isOpen,
+      anchor: pipRect(),
+      // The sign over the character's head must stay clear too.
+      keepOff: [around(scene.player, 15, walker.looking ? 53 : 40, 6)],
+      // Keep every badge visible when possible, the blinking ones most of all.
+      prefer: effects.badges.spots.flatMap((spot) => Array(marked.includes(spot.id) ? 5 : 1)
+        .fill(around(spot, 10, 10, 10))),
+    });
+  };
+  attachInput(stage, controls, camera, () => renderer.syncSize(), {
+    onTap(x, y) {
+      const onBubble = pipBubble.hit(x, y);
+      if (onBubble || tapsPip(x, y)) {
+        if (onBubble === 'skip') guide.skip();
+        else if (onBubble) guide.next();
+        else guide.tapPip();
+        stage.style.cursor = '';
+        syncBubble();
+        return;
+      }
+      const target = targetAt(x, y);
+      if (target) {
+        stage.style.cursor = '';
+        target.open();
+      }
+    },
+    isBlocked: () => windowOpen() || bedroom.isOpen,
+  });
+  // Mouse users get a hand cursor over anything that can be clicked.
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const { clientX: x, clientY: y } = e;
+    const clickable = !e.buttons && (pipBubble.hit(x, y) || tapsPip(x, y) || targetAt(x, y));
+    stage.style.cursor = clickable ? 'pointer' : '';
+  });
+
+  // Performance guard: thin the snow if drawing stays expensive.
+  let cost = 0;
+  let frames = 0;
+  let fps = CONFIG.fps;
+
+  startLoop(CONFIG.fps, (dt, time) => {
+    // Before the early return below, so the bubble hides indoors too.
+    guide.update(dt, syncBubble());
+    // Indoors the village is fully covered: draw only the room.
+    if (bedroom.isOpen) {
+      bedroom.update(dt);
+      return;
+    }
+    if (closeup.isOpen) closeup.update(dt);
+    const begin = performance.now();
+    if (!calm) {
+      scene.actors.update(dt);
+      scene.pip.update(dt, { talking: !!guide.line });
+      walker.update(dt, { paused: windowOpen() });
+    }
+    effects.particles.update(dt);
+    effects.snow.update(dt);
+    renderer.draw(scene, effects, time);
+    cost += performance.now() - begin;
+    frames += 1;
+    if (dt > 0) fps += (1 / dt - fps) * 0.08;
+    if (frames === 90) {
+      const average = cost / frames;
+      if (average > 18) effects.snow.reduce();
+      if (showDebug) {
+        debug.hidden = false;
+        debug.textContent = `fps ${fps.toFixed(0)}  draw ${average.toFixed(1)} ms\n`
+          + `canvas ${canvas.width}x${canvas.height}  scale ${camera.scale}`;
+      }
+      cost = 0;
+      frames = 0;
+    }
+  });
+
+  // Handle for debugging and for tests.
+  window.wonderland = {
+    camera, scene, memoryBoard, bedroom, closeup, profileCard, nameModal, noticeModal,
+    storage, walker, guide,
+    badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
+  };
+}
+
+try {
+  start();
+} catch (error) {
+  const box = document.getElementById('error');
+  box.hidden = false;
+  box.textContent = `The village could not start. Reload the page.\n${error.message}`;
+  throw error;
+}

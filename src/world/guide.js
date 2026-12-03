@@ -22,13 +22,29 @@ export const AFTER_DRESS = {
 export const GREETING = [FIRST_HELLO, AFTER_DRESS, OUTFIT];
 
 export const TIPS = [
-  { text: 'แตะ ✦ ที่ต้นไม้หรือตุ๊กตาหิมะ เพื่อดูใกล้ ๆ นะ', mark: ['tree', 'snowman'] },
+  { text: 'แตะ ✦ ที่ต้นคริสต์มาสเพื่อตกแต่งไฟและของประดับได้เลยนะ', mark: ['tree'] },
+  { text: 'แตะ ✦ ที่ตุ๊กตาหิมะเพื่อปั้นและตั้งชื่อตุ๊กตาหิมะของตัวเองนะ', mark: ['snowman'] },
   { text: 'แตะบอร์ดความทรงจำ ลองแปะรูปของฉันดูนะ', mark: ['board'] },
+  { text: 'กดปุ่มกล้องมุมขวา เก็บภาพตอนมีเหตุการณ์พิเศษได้นะ' },
   OUTFIT,
 ];
 
-const SHOW_FOR = 5;      // seconds a line stays on screen without a tap
-const START_AFTER = 0.8; // a quiet moment before Pip says hello
+const EVENT_LINES = {
+  aurora: 'ว้าว! แสงเหนือมาแล้ว ลองถ่ายรูปเก็บไว้สิ!',
+  meteor: 'ฝนดาวตก! รีบอธิษฐานแล้วเก็บภาพไว้นะ',
+  santa: 'ดูบนฟ้าสิ! ซานตาคลอสกำลังบินผ่านหมู่บ้าน!',
+  snowstorm: 'หิมะตกหนักเลย! บรรยากาศหน้าหนาวสุด ๆ',
+};
+
+const ACTIVITY_LINES = {
+  tree: 'ต้นคริสต์มาสสวยขึ้นเยอะเลย! ลองถ่ายรูปเก็บไว้ไหม?',
+  snowman: 'ตุ๊กตาหิมะน่ารักมาก! อย่าลืมถ่ายรูปคู่เก็บไว้ล่ะ',
+};
+
+const SHOW_FOR = 5;        // seconds a line stays on screen without a tap
+const EVENT_SHOW_FOR = 4;  // shorter, non-intrusive comment for events
+const START_AFTER = 0.8;   // a quiet moment before Pip says hello
+const EVENT_COOLDOWN = 20; // minimum seconds between spontaneous event comments
 
 export function createGuide({ returning = false, name = 'Little Star', onFirstHelloDone = null } = {}) {
   const initialQueue = returning
@@ -42,6 +58,7 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
   let wait = START_AFTER;
   let left = SHOW_FOR;
   let tip = 0;
+  let eventCooldown = 0;
 
   const waiting = () => queue !== null && wait > 0;
   const line = () => (queue === null || waiting() ? null : queue[at]);
@@ -71,6 +88,30 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
     left = SHOW_FOR;
   }
 
+  function sayOnce(text, duration = EVENT_SHOW_FOR) {
+    if (isGreeting || pendingOnboarding || queue !== null) return false;
+    queue = [{ text }];
+    isGreeting = false;
+    at = 0;
+    wait = 0;
+    left = duration;
+    return true;
+  }
+
+  function reactToEvent(eventId) {
+    const text = EVENT_LINES[eventId];
+    if (!text || eventCooldown > 0) return false;
+    if (!sayOnce(text, EVENT_SHOW_FOR)) return false;
+    eventCooldown = EVENT_COOLDOWN;
+    return true;
+  }
+
+  function reactToActivity(kind) {
+    const text = ACTIVITY_LINES[kind];
+    if (!text) return false;
+    return sayOnce(text, EVENT_SHOW_FOR);
+  }
+
   return {
     get line() { return line(); },
     // True while the greeting can still be skipped.
@@ -78,6 +119,8 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
     next,
     skip: finishQueue,
     showAfterDress,
+    reactToEvent,
+    reactToActivity,
     // During a greeting a tap on Pip moves it on; afterwards it gives a tip.
     tapPip() {
       if (isGreeting && queue !== null) {
@@ -94,6 +137,7 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
     },
     // `seen` is false while the bubble cannot be seen; the clock then waits.
     update(dt, seen) {
+      if (eventCooldown > 0) eventCooldown = Math.max(0, eventCooldown - dt);
       if (waiting()) wait -= dt;
       else if (queue !== null && seen) {
         left -= dt;

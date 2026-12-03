@@ -13,7 +13,8 @@ const TUNIC = '#3fae5a';
 const TUNIC_DARK = '#2a7d45';
 
 // `turn` moves the face 2 pixels to the right: Pip is looking that way.
-function paintElf({ turn = 0, blink = false, bubble = true } = {}) {
+// `mood` is 'normal' | 'happy' | 'lookUp'.
+function paintElf({ turn = 0, blink = false, bubble = true, mood = 'normal' } = {}) {
   const s = createSurface(CHIBI.w, CHIBI.h);
   const cx = 14;
   const hy = 24;
@@ -39,8 +40,14 @@ function paintElf({ turn = 0, blink = false, bubble = true } = {}) {
   s.rect(cx - 5, 33, 10, 1, '#4a2530');
   s.rect(cx - 1, 33, 2, 1, PAL.gold);
   for (const d of [-1, 1]) {
-    s.rect(d < 0 ? cx - 7 : cx + 5, 31, 2, 3, TUNIC_DARK);
-    s.rect(d < 0 ? cx - 7 : cx + 5, 34, 2, 2, SKIN);
+    if (mood === 'happy') {
+      // Raised cheering arms
+      s.rect(d < 0 ? cx - 8 : cx + 6, 29, 2, 3, TUNIC_DARK);
+      s.rect(d < 0 ? cx - 9 : cx + 7, 27, 2, 2, SKIN);
+    } else {
+      s.rect(d < 0 ? cx - 7 : cx + 5, 31, 2, 3, TUNIC_DARK);
+      s.rect(d < 0 ? cx - 7 : cx + 5, 34, 2, 2, SKIN);
+    }
   }
   for (let x = cx - 5; x < cx + 5; x += 2) {
     s.rect(x, 30, 2, 1, PAL.red);
@@ -60,16 +67,28 @@ function paintElf({ turn = 0, blink = false, bubble = true } = {}) {
   s.rect(cx + 6, hy - 3, 2, 5, HAIR);
 
   // Face
+  const eyeDy = mood === 'lookUp' ? -1 : 0;
   for (const x of [cx - 4, cx + 2]) {
-    if (blink) s.rect(x + turn, hy + 1, 2, 1, PAL.outline);
-    else {
-      s.rect(x + turn, hy - 1, 2, 3, '#3b1d33');
-      s.px(x + turn, hy - 1, PAL.white);
+    if (mood === 'happy') {
+      // Cheerful curved eyes
+      s.rect(x + turn, hy, 2, 1, '#3b1d33');
+      s.px(x + turn - 1, hy + 1, '#3b1d33');
+      s.px(x + turn + 2, hy + 1, '#3b1d33');
+    } else if (blink) {
+      s.rect(x + turn, hy + 1, 2, 1, PAL.outline);
+    } else {
+      s.rect(x + turn, hy - 1 + eyeDy, 2, 3, '#3b1d33');
+      s.px(x + turn, hy - 1 + eyeDy, PAL.white);
     }
   }
   s.rect(cx - 6 + turn, hy + 3, 2, 1, '#f59a9a');
   s.rect(cx + 4 + turn, hy + 3, 2, 1, '#f59a9a');
-  s.rect(cx - 1 + turn, hy + 3, 2, 1, '#8e2742');
+  if (mood === 'happy') {
+    s.rect(cx - 2 + turn, hy + 3, 4, 1, '#8e2742');
+    s.rect(cx - 1 + turn, hy + 4, 2, 1, '#c84b62');
+  } else {
+    s.rect(cx - 1 + turn, hy + 3, 2, 1, '#8e2742');
+  }
 
   // Hat: green cone with a bent tip and a gold bell, red brim
   s.poly([[cx - 8, hy - 5], [cx - 1, hy - 12], [cx + 3, hy - 12], [cx + 8, hy - 5]], TUNIC);
@@ -90,5 +109,7 @@ export function makePipFrames({ bubble = true } = {}) {
     blink: paintElf({ blink: true, bubble }),
     look: paintElf({ turn: 2, bubble }),
     lookBlink: paintElf({ turn: 2, blink: true, bubble }),
+    happy: paintElf({ mood: 'happy', bubble }),
+    lookUp: paintElf({ mood: 'lookUp', bubble }),
   };
 }

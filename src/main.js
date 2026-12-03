@@ -148,6 +148,8 @@ function start() {
       effects.lights.rebuildBulbs();
       if (hotspots) hotspots.refresh();
       renderer.invalidate();
+      scene.pip.celebrate();
+      if (guide) guide.reactToActivity('tree');
       if (!saved) warnCannotSave();
     },
   });
@@ -159,6 +161,8 @@ function start() {
       scene.setSnowman(snowmanStorage.data.parts);
       if (hotspots) hotspots.refresh();
       renderer.invalidate();
+      scene.pip.celebrate();
+      if (guide) guide.reactToActivity('snowman');
       if (!saved) warnCannotSave();
     },
   });
@@ -350,6 +354,7 @@ function start() {
   let cost = 0;
   let frames = 0;
   let fps = CONFIG.fps;
+  let lastEventId = null;
 
   startLoop(CONFIG.fps, (dt, time) => {
     lastTime = time;
@@ -366,6 +371,12 @@ function start() {
     const begin = performance.now();
     events.update(dt, { paused: windowOpen() });
     const eventState = events.state;
+    if (eventState.id !== lastEventId) {
+      lastEventId = eventState.id;
+      if (eventState.id && !windowOpen() && !photoMode.isActive) {
+        guide.reactToEvent(eventState.id);
+      }
+    }
     const showBanner = Boolean(eventState.banner && !windowOpen() && !photoMode.isActive);
     eventBanner.hidden = !showBanner;
     if (showBanner && eventBanner.textContent !== eventState.banner) {
@@ -374,7 +385,7 @@ function start() {
     const storm = eventState.id === 'snowstorm' ? eventState.strength : 0;
     if (!calm) {
       scene.actors.update(dt, eventState);
-      scene.pip.update(dt, { talking: !!guide.line });
+      scene.pip.update(dt, { talking: !!guide.line, eventState });
       walker.update(dt, { paused: windowOpen() || photoMode.isActive });
     }
     effects.particles.update(dt);

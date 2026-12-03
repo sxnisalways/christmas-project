@@ -14,20 +14,48 @@ export function createPip({ at }, random = Math.random) {
   const between = ([low, high]) => low + random() * (high - low);
   let left = between(FRONT);
   let looking = false;
+  let happyLeft = 0;
 
   const pip = {
     frames: makePipFrames(),
     cleanFrames: makePipFrames({ bubble: false }),
     x: spot.x, y: spot.y, flip: false, frame: 'stand',
     clock: 0,
-    // While talking Pip faces the user instead of looking around.
-    update(dt, { talking = false } = {}) {
+    celebrate(seconds = 2.6) {
+      happyLeft = Math.max(happyLeft, seconds);
+    },
+    // While talking Pip faces the user; during special events Pip cheers or looks up.
+    update(dt, { talking = false, eventState = null } = {}) {
       pip.clock += dt;
+      if (happyLeft > 0) happyLeft = Math.max(0, happyLeft - dt);
+
+      const ev = eventState && eventState.strength > 0.25 ? eventState.id : null;
+      if (happyLeft > 0) {
+        pip.flip = false;
+        pip.frame = (pip.clock * 3.5 | 0) % 2 === 0 ? 'happy' : 'stand';
+        return;
+      }
       if (talking) {
         looking = false;
         pip.flip = false;
         left = Math.max(left, FRONT[0]);
-      } else left -= dt;
+        const closed = pip.clock % BLINK_EVERY < BLINK;
+        pip.frame = closed ? 'blink' : (ev === 'santa' ? 'happy' : 'stand');
+        return;
+      }
+      if (ev === 'santa') {
+        pip.flip = eventState.progress < 0.5;
+        pip.frame = (pip.clock * 3 | 0) % 2 === 0 ? 'happy' : 'stand';
+        return;
+      }
+      if (ev === 'aurora' || ev === 'meteor') {
+        pip.flip = false;
+        const closed = pip.clock % BLINK_EVERY < BLINK;
+        pip.frame = closed ? 'blink' : 'lookUp';
+        return;
+      }
+
+      left -= dt;
       if (left <= 0) {
         looking = !looking;
         pip.flip = looking && random() < 0.5;

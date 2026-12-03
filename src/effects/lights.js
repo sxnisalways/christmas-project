@@ -52,13 +52,18 @@ export function createLights(scene, calm) {
   };
   const visible = (e) => !scene.objects.some((o) => o.depth > e.depth + 0.5 && opaqueAt(o, e.x, e.y));
   const shownGlows = glows.filter(visible);
-  const bulbs = scene.bulbs.filter(visible).map((b, n) => Object.assign({ phase: n * 2.39 }, b,
-    { x: Math.round(b.x), y: Math.round(b.y) }));
-  masks.clear();
+  let bulbs = [];
+  const rebuildBulbs = () => {
+    bulbs = scene.bulbs.filter(visible).map((b, n) => Object.assign({ phase: n * 2.39 }, b,
+      { x: Math.round(b.x), y: Math.round(b.y) }));
+    masks.clear();
+  };
+  rebuildBulbs();
 
   const star = scene.treeStar;
 
   return {
+    rebuildBulbs,
     // Glows are steady and part of the cached scene layer.
     drawGlows(ctx, left, top, w, h) {
       ctx.globalCompositeOperation = 'lighter';

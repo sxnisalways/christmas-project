@@ -3,7 +3,7 @@ import { CONFIG, ref } from '../config.js';
 import { createRng } from '../art/painter.js';
 import { PAL } from '../art/palette.js';
 import { makeCottage, makeBakery, makeChurch, makeMarketHut, makeGiftStall } from '../art/buildings.js';
-import { makePine, makeGiantTree } from '../art/trees.js';
+import { makePine, makeGiantTree, decorateGiantTree } from '../art/trees.js';
 import { makeLamp, makeFencePiece, makeLightString, makePole, makeGift, makeSnowman, makeMemoryBoard,
   makeBench, makeBush } from '../art/props.js';
 import { makeHomeSign } from '../art/home-sign.js';
@@ -24,7 +24,7 @@ function tint(canvas, amount) {
   g.globalCompositeOperation = 'source-over';
 }
 
-export function buildScene() {
+export function buildScene({ treeConfig = null } = {}) {
   const rng = createRng(CONFIG.seed);
   const objects = [];
   const lights = [];
@@ -39,12 +39,14 @@ export function buildScene() {
     const x = Math.round(p.x - art.ax);
     const y = Math.round(p.y - art.ay);
     // `bulbs` stays in sprite coordinates, for the close-up view.
-    objects.push({ id, image: art.image, x, y, depth, bulbs: art.bulbs });
-    const shift = (e) => Object.assign({}, e, { x: e.x + x, y: e.y + y, depth });
+    const entry = { id, image: art.image, x, y, depth, bulbs: art.bulbs };
+    objects.push(entry);
+    const shift = (e) => Object.assign({}, e, { x: e.x + x, y: e.y + y, depth, sourceId: id });
     art.lights.forEach((l) => lights.push(shift(l)));
     art.bulbs.forEach((b) => bulbs.push(shift(b)));
     art.smoke.forEach((c) => chimneys.push(shift(c)));
     if (art.star) treeStar = shift(art.star);
+    return entry;
   };
   const pool = (p, r, strength, squash) => pools.push({ x: p.x, y: p.y, r, strength, squash });
   const shadow = (p, rx, ry) => shadows.push({ x: p.x, y: p.y, rx, ry });
@@ -72,7 +74,9 @@ export function buildScene() {
 
   // The tree, its ring fence and the presents
   const centre = ref(L.TREE.at[0], L.TREE.at[1]);
-  place(makeGiantTree(rng), { x: centre.x, y: centre.y - 3 }, 'giant-tree', centre.y);
+  const treeArt = makeGiantTree(rng, treeConfig || {});
+  const treeBase = treeArt.baseCanvas;
+  const treeObj = place(treeArt, { x: centre.x, y: centre.y - 3 }, 'giant-tree', centre.y);
   shadow({ x: centre.x, y: centre.y - 4 }, 66, 18);
   pool({ x: centre.x, y: centre.y + 6 }, 205, 0.7, 0.5);
   pool({ x: centre.x, y: centre.y + 2 }, 92, 0.5, 0.4);
@@ -194,5 +198,22 @@ export function buildScene() {
 
   const walkMap = createWalkMap({ objects, layout: L, start: player });
 
-  return { ground, objects, lights, bulbs, chimneys, treeStar, actors, player, pip, walkMap };
+  function setTreeDecoration(config) {
+    const next = decorateGiantTree(treeBase, config);
+    treeObj.image = next.image;
+    treeObj.bulbs = next.bulbs;
+    // Replace only the tree's bulbs in scene.bulbs so twinkling matches the new lights.
+    for (let i = bulbs.length - 1; i >= 0; i--) {
+      if (bulbs[i].sourceId === 'giant-tree') bulbs.splice(i, 1);
+    }
+    for (const b of next.bulbs) {
+      bulbs.push({ ...b, x: b.x + treeObj.x, y: b.y + treeObj.y, depth: treeObj.depth, sourceId: 'giant-tree' });
+    }
+    return treeObj;
+  }
+
+  return {
+    ground, objects, lights, bulbs, chimneys, treeStar, treeBase, actors, player, pip, walkMap,
+    setTreeDecoration,
+  };
 }

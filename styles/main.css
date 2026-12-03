@@ -1131,3 +1131,153 @@ html, body {
 @media (orientation: portrait) and (max-width: 600px) {
   .memory-window header { padding: 0 56px; }
 }
+
+/* Phase 3 Step 1: Christmas Tree Decorator (reused for Snowman Builder in Step 2) */
+.deco-window {
+  max-width: 720px;
+  height: 100%;
+  max-height: 620px;
+}
+.deco-window header h2 {
+  align-items: center;
+  font: 700 18px/1.3 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.deco-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  margin: 10px 0;
+}
+.deco-preview {
+  flex: 1 1 48%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #0d1045;
+  border: 3px solid #241639;
+}
+.deco-preview canvas {
+  flex: none;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: pixelated;
+}
+.deco-panel {
+  flex: 1 1 52%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.deco-tabs {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.memory-window .deco-tab {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 4px 8px;
+  font: 700 13.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+  background: #5c2f2b;
+  border: 2px solid #241639;
+  box-shadow: inset 0 0 0 1px #8d4f38;
+}
+.memory-window .deco-tab[aria-pressed="true"] {
+  color: #241639;
+  background: #ffd35a;
+  box-shadow: inset 0 0 0 2px #fff1b4;
+}
+.deco-options {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  background: #1d2272;
+  border: 3px solid #241639;
+}
+.memory-window .deco-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 66px;
+  padding: 8px 6px;
+  font: 700 13.5px/1.25 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #f6efe4;
+  border: 2px solid #241639;
+  box-shadow: inset 0 -4px 0 #d6bfae;
+  touch-action: pan-y;
+}
+.memory-window .deco-option:active { transform: none; }
+.memory-window .deco-option[aria-pressed="true"] {
+  background: #fff1b4;
+  box-shadow: 0 0 0 2px #ffd35a, inset 0 0 0 3px #d23f4c;
+}
+.deco-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.deco-swatches span {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #241639;
+}
+.memory-window .deco-footer {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+.memory-window .deco-footer .dialog-btn {
+  flex: 1 1 0;
+  max-width: 180px;
+  min-height: 44px;
+  padding: 6px 14px;
+  font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
+}
+.memory-window .deco-footer .dialog-btn.soft {
+  color: #241639;
+  background: #e6dcf5;
+  box-shadow: inset 0 0 0 2px #f4ecff, 0 3px 0 #241639;
+}
+.memory-window .deco-footer .dialog-btn.gold {
+  color: #241639;
+  background: #ffd35a;
+  box-shadow: inset 0 0 0 2px #fff1b4, 0 3px 0 #241639;
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  .deco-window { max-height: 100%; }
+  .deco-body { flex-direction: column; gap: 8px; margin: 8px 0; }
+  .deco-preview { flex: 0 1 44%; min-height: 150px; }
+  .deco-panel { flex: 1 1 56%; }
+}
+@media (max-height: 500px) {
+  .memory-window.deco-window footer.deco-footer { display: flex; }
+  .deco-window { max-height: 100%; padding: 8px; }
+  .deco-body { margin: 6px 0; gap: 8px; }
+  .memory-window .deco-tab { min-height: 34px; font-size: 12.5px; }
+  .memory-window .deco-option { min-height: 54px; padding: 6px 4px; font-size: 12.5px; }
+  .memory-window .deco-footer .dialog-btn { min-height: 40px; font-size: 14px; }
+}

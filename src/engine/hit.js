@@ -51,6 +51,7 @@ export function createHotspots(scene, camera, targets) {
   };
 
   return {
+    refresh() { masks.clear(); },
     // The activity whose badge the tap is right on, or null.
     onBadge(clientX, clientY, area) {
       const { marked, core } = read(clientX, clientY, area);

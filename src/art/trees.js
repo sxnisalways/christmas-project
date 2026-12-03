@@ -1,5 +1,5 @@
 // Snowy pines and the giant centrepiece tree. Anchor = bottom of the trunk.
-import { createSurface, outline, makeArt } from './painter.js';
+import { createSurface, createRng, outline, makeArt } from './painter.js';
 import { PAL, BULBS } from './palette.js';
 
 // One skirt of branches with a ragged lower edge.
@@ -75,87 +75,229 @@ export function makePine(height, rng, o = {}) {
   return makeArt(s, cx, base, { bulbs });
 }
 
-function bow(s, x, y) {
-  s.poly([[x - 6, y - 3], [x, y], [x - 6, y + 2]], PAL.red);
-  s.poly([[x + 6, y - 3], [x, y], [x + 6, y + 2]], PAL.redDark);
-  s.rect(x - 5, y - 2, 2, 1, PAL.redHi);
-  s.rect(x - 1, y - 1, 3, 3, PAL.redHi);
-  s.line(x - 1, y + 2, x - 3, y + 6, PAL.red);
-  s.line(x + 1, y + 2, x + 3, y + 6, PAL.redDark);
+const BOW_PALETTES = {
+  red: [PAL.red, PAL.redDark, PAL.redHi],
+  gold: [PAL.gold, PAL.goldDark, PAL.warmHi],
+  holly: [PAL.leafHi, PAL.leafDark, PAL.redHi],
+};
+
+function drawBow(s, x, y, style = 'red') {
+  const [main, dark, hi] = BOW_PALETTES[style] || BOW_PALETTES.red;
+  s.poly([[x - 6, y - 3], [x, y], [x - 6, y + 2]], main);
+  s.poly([[x + 6, y - 3], [x, y], [x + 6, y + 2]], dark);
+  s.rect(x - 5, y - 2, 2, 1, hi);
+  s.rect(x - 1, y - 1, 3, 3, hi);
+  s.line(x - 1, y + 2, x - 3, y + 6, main);
+  s.line(x + 1, y + 2, x + 3, y + 6, dark);
 }
 
-export function makeGiantTree(rng) {
+function drawBell(s, x, y) {
+  s.rect(x - 1, y - 5, 2, 2, PAL.redHi);
+  s.poly([[x - 2, y - 3], [x + 2, y - 3], [x + 4, y + 2], [x - 4, y + 2]], PAL.gold);
+  s.rect(x - 3, y + 2, 6, 1, PAL.goldDark);
+  s.rect(x - 2, y - 2, 1, 3, PAL.warmHi);
+  s.rect(x - 1, y + 3, 2, 2, PAL.woodDeep);
+}
+
+function drawCandyCane(s, x, y) {
+  s.rect(x - 2, y - 4, 4, 2, PAL.white);
+  s.rect(x - 3, y - 3, 2, 2, PAL.red);
+  s.rect(x + 1, y - 3, 2, 8, PAL.white);
+  s.rect(x + 1, y - 1, 2, 2, PAL.red);
+  s.rect(x + 1, y + 3, 2, 2, PAL.red);
+}
+
+function drawCookie(s, x, y) {
+  s.ellipse(x, y - 3, 3, 3, '#b9714a');
+  s.rect(x - 2, y, 4, 4, '#b9714a');
+  s.rect(x - 4, y, 8, 2, '#9a5836');
+  s.rect(x - 2, y + 4, 1, 2, '#9a5836');
+  s.rect(x + 1, y + 4, 1, 2, '#9a5836');
+  s.px(x - 1, y - 4, PAL.white);
+  s.px(x + 1, y - 4, PAL.white);
+  s.px(x, y + 1, PAL.redHi);
+  s.px(x, y + 3, PAL.warmHi);
+}
+
+function drawSnowflakeOrnament(s, x, y) {
+  s.rect(x - 3, y, 7, 1, '#b8f4ff');
+  s.rect(x, y - 3, 1, 7, '#b8f4ff');
+  s.px(x - 2, y - 2, PAL.white);
+  s.px(x + 2, y - 2, PAL.white);
+  s.px(x - 2, y + 2, PAL.white);
+  s.px(x + 2, y + 2, PAL.white);
+  s.px(x, y, PAL.white);
+}
+
+const LIGHT_SCHEMES = {
+  warm: { cord: PAL.goldDark, ring: PAL.goldDark, colors: [PAL.warmHi, PAL.warmHi, PAL.gold, '#ffb86b'] },
+  rainbow: { cord: PAL.goldDark, ring: '#3a2244', colors: ['#ff6b6b', '#ffd35a', '#62f57e', '#70d6ff', '#f6a5c0'] },
+  frost: { cord: '#6b8cc7', ring: '#35508a', colors: ['#ffffff', '#8ef2ff', '#c8e8ff', '#a8b8ff'] },
+  rose: { cord: '#9a5070', ring: '#6e2e4a', colors: ['#ffb8d8', '#ffd35a', '#fff8e6', '#f36a68'] },
+};
+
+const BAUBLE_SCHEMES = {
+  classic: [PAL.red, PAL.gold, PAL.red, PAL.pink, PAL.blue],
+  frost: ['#70b8ff', '#e8f4ff', '#8f7ad0', '#9ff5ff', '#c8d6ff'],
+  candy: ['#f6a5c0', '#b9a4f0', '#ffd35a', '#ff7aa8', '#fff1b4'],
+  emerald: ['#3fae5a', PAL.gold, '#d23f4c', '#62d984', PAL.warmHi],
+};
+
+// Fixed ornament anchors well inside the 7 branch tiers (never widening the tree).
+const ORNAMENT_SPOTS = [
+  [-24, 156], [14, 158], [-48, 152], [44, 148],
+  [-16, 134], [24, 130], [-36, 126],
+  [-8, 110], [16, 108], [-22, 92], [12, 86], [-6, 70],
+];
+
+const BOW_SPOTS = [
+  [-40, 148], [30, 151], [-4, 133], [-34, 114], [32, 112],
+  [8, 94], [-18, 78], [17, 65], [-45, 168], [46, 160],
+];
+
+const TIERS = [
+  [116, 163, 72], [100, 145, 66], [84, 126, 57], [69, 108, 49],
+  [55, 90, 40], [42, 72, 31], [28, 55, 22],
+];
+
+function drawTopper(s, cx, sy, topper) {
+  const starPoints = (outer, inner) => Array.from({ length: 10 }, (_, n) => {
+    const r = n % 2 ? inner : outer;
+    const a = -Math.PI / 2 + n * Math.PI / 5;
+    return [cx + Math.cos(a) * r, sy + Math.sin(a) * r];
+  });
+
+  if (topper === 'ice-star') {
+    s.poly(starPoints(19, 8), '#4a76c8');
+    s.poly(starPoints(17, 7), '#8ef2ff');
+    s.poly(starPoints(11, 5), '#e4fbff');
+    s.ellipse(cx, sy, 3, 3, PAL.white);
+  } else if (topper === 'red-bow') {
+    s.poly([[cx - 17, sy - 9], [cx, sy], [cx - 17, sy + 8]], PAL.red);
+    s.poly([[cx + 17, sy - 9], [cx, sy], [cx + 17, sy + 8]], PAL.redDark);
+    s.poly([[cx - 13, sy - 6], [cx - 3, sy - 1], [cx - 13, sy + 4]], PAL.redHi);
+    s.poly([[cx + 13, sy - 6], [cx + 3, sy - 1], [cx + 13, sy + 4]], PAL.red);
+    s.line(cx - 2, sy + 4, cx - 9, sy + 16, PAL.red, 3);
+    s.line(cx + 2, sy + 4, cx + 9, sy + 16, PAL.redDark, 3);
+    s.ellipse(cx, sy, 5, 5, PAL.gold);
+    s.ellipse(cx, sy - 1, 3, 3, PAL.warmHi);
+  } else if (topper === 'snowflake') {
+    s.rect(cx - 16, sy - 1, 33, 3, PAL.goldDark);
+    s.rect(cx - 1, sy - 16, 3, 33, PAL.goldDark);
+    s.line(cx - 12, sy - 12, cx + 12, sy + 12, PAL.gold, 2);
+    s.line(cx - 12, sy + 12, cx + 12, sy - 12, PAL.gold, 2);
+    s.rect(cx - 15, sy, 31, 1, PAL.warmHi);
+    s.rect(cx, sy - 15, 1, 31, PAL.warmHi);
+    s.ellipse(cx, sy, 6, 6, PAL.gold);
+    s.ellipse(cx, sy, 3, 3, PAL.white);
+  } else {
+    s.poly(starPoints(19, 8), PAL.goldDark);
+    s.poly(starPoints(17, 7), PAL.gold);
+    s.poly(starPoints(12, 5), PAL.warmHi);
+    s.ellipse(cx, sy, 3, 3, PAL.white);
+  }
+}
+
+// Builds the undecorated base tree canvas once (trunk + 7 snowy tiers + outline).
+export function makeGiantTreeBase(rng) {
   const w = 164;
   const h = 196;
   const s = createSurface(w, h);
   const cx = w / 2;
   const base = h - 10;
-  const lights = [];
-  const bulbs = [];
   const greens = [PAL.leafDark, PAL.leaf, PAL.leafMid, PAL.leafHi];
 
   s.rect(cx - 10, base - 20, 20, 20, PAL.trunk);
   s.rect(cx - 10, base - 20, 7, 20, PAL.wood);
 
-  // top, bottom, half width; painted from the bottom up
-  const tiers = [[116, 163, 72], [100, 145, 66], [84, 126, 57], [69, 108, 49],
-    [55, 90, 40], [42, 72, 31], [28, 55, 22]];
-  const garland = [];
-  tiers.forEach(([top, bottom, half], index) => {
+  TIERS.forEach(([top, bottom, half]) => {
     skirt(s, rng, cx, top, bottom, half, greens, 0.55);
-    garland.push({ bottom, half, index });
   });
   outline(s.canvas, [13, 36, 38]);
+  return s.canvas;
+}
 
-  // Decorations are added after the rim so they stay crisp and bright.
+// Paints the chosen decorations onto a fresh copy of `baseCanvas`.
+// Always stays inside 164x196 with anchor (82, 186) so walkways never change.
+export function decorateGiantTree(baseCanvas, config = {}) {
+  const w = baseCanvas.width;
+  const h = baseCanvas.height;
+  const cx = w / 2;
+  const base = h - 10;
+  const s = createSurface(w, h);
+  s.ctx.drawImage(baseCanvas, 0, 0);
+
+  const decorRng = createRng(771225);
+  const lights = [];
+  const bulbs = [];
+  const lightScheme = LIGHT_SCHEMES[config.lights] || LIGHT_SCHEMES.warm;
+  const baubleColors = BAUBLE_SCHEMES[config.baubles] || BAUBLE_SCHEMES.classic;
+
   const addBulb = (x, y, color, size = 2) => {
-    s.rect(x - 1, y, size + 2, size, PAL.goldDark);
-    s.rect(x, y - 1, size, size + 2, PAL.goldDark);
+    s.rect(x - 1, y, size + 2, size, lightScheme.ring);
+    s.rect(x, y - 1, size, size + 2, lightScheme.ring);
     s.rect(x, y, size, size, color);
     bulbs.push({ x, y, color, size });
   };
-  garland.forEach(({ bottom, half, index }) => {
+
+  TIERS.forEach(([, bottom, half], index) => {
     const count = Math.round(half / 3.6);
     for (let n = 0; n <= count; n++) {
       const t = n / count;
       const x = Math.round(cx + (t * 2 - 1) * half * 0.76);
       const y = Math.round(bottom - 13 + Math.sin(t * Math.PI) * half * 0.15 + (index % 2 ? t : 1 - t) * 8 - 4);
-      if (n) s.line(x, y + 1, x - half * 1.5 / count, y + (index % 2 ? 0 : 2), PAL.goldDark);
-      addBulb(x, y, n % 3 ? PAL.warmHi : BULBS[(n / 3 + index) % BULBS.length | 0]);
+      if (n) s.line(x, y + 1, x - half * 1.5 / count, y + (index % 2 ? 0 : 2), lightScheme.cord);
+      const bulbColor = lightScheme.colors[(n + index) % lightScheme.colors.length];
+      addBulb(x, y, bulbColor);
       if (n % 2 === 0) lights.push({ x: x + 1, y: y + 1, r: 9, kind: 'bulb' });
     }
     for (let n = 0; n < Math.round(half / 11); n++) {
-      const x = Math.round(cx + (rng() * 2 - 1) * half * 0.62);
-      const y = Math.round(bottom - 3 - rng() * 17);
-      const color = [PAL.red, PAL.gold, PAL.red, PAL.pink, PAL.blue][(n + index) % 5];
+      const x = Math.round(cx + (decorRng() * 2 - 1) * half * 0.62);
+      const y = Math.round(bottom - 3 - decorRng() * 17);
+      const color = baubleColors[(n + index) % baubleColors.length];
       s.ellipse(x, y, 4, 4, PAL.woodDeep);
       s.ellipse(x, y, 3, 3, color);
       s.rect(x - 2, y - 2, 2, 1, PAL.white);
       s.rect(x - 1, y - 5, 2, 2, PAL.gold);
     }
     for (let n = 0; n < half / 9; n++) {
-      addBulb(Math.round(cx + (rng() * 2 - 1) * half * 0.66), Math.round(bottom - 4 - rng() * 18), PAL.warmHi, 1);
+      const accent = lightScheme.colors[(n + 1) % lightScheme.colors.length];
+      addBulb(Math.round(cx + (decorRng() * 2 - 1) * half * 0.66), Math.round(bottom - 4 - decorRng() * 18), accent, 1);
     }
   });
-  [[-40, 148], [30, 151], [-4, 133], [-34, 114], [32, 112], [8, 94], [-18, 78], [17, 65], [-45, 168], [46, 160]]
-    .forEach(([dx, y]) => bow(s, cx + dx, y));
+
+  if (config.bows !== 'none') {
+    BOW_SPOTS.forEach(([dx, y]) => drawBow(s, cx + dx, y, config.bows || 'red'));
+  }
+
+  const orn = config.ornaments || 'classic';
+  if (orn !== 'classic') {
+    ORNAMENT_SPOTS.forEach(([dx, y], idx) => {
+      const px = cx + dx;
+      if (orn === 'bells') drawBell(s, px, y);
+      else if (orn === 'candy') drawCandyCane(s, px, y);
+      else if (orn === 'cookies') (idx % 2 ? drawSnowflakeOrnament : drawCookie)(s, px, y);
+      else if (orn === 'festive') {
+        const pick = idx % 3;
+        if (pick === 0) drawBell(s, px, y);
+        else if (pick === 1) drawCandyCane(s, px, y);
+        else drawSnowflakeOrnament(s, px, y);
+      }
+    });
+  }
 
   for (const [dx, y, r] of [[-32, 152, 34], [32, 152, 34], [0, 122, 38], [-20, 96, 28], [22, 94, 28], [0, 68, 26], [0, 46, 18]]) {
     lights.push({ x: cx + dx, y, r, kind: 'tree' });
   }
 
-  // Star
   const sy = 24;
-  const points = (outer, inner) => Array.from({ length: 10 }, (_, n) => {
-    const r = n % 2 ? inner : outer;
-    const a = -Math.PI / 2 + n * Math.PI / 5;
-    return [cx + Math.cos(a) * r, sy + Math.sin(a) * r];
-  });
-  s.poly(points(19, 8), PAL.goldDark);
-  s.poly(points(17, 7), PAL.gold);
-  s.poly(points(12, 5), PAL.warmHi);
-  s.ellipse(cx, sy, 3, 3, PAL.white);
+  drawTopper(s, cx, sy, config.topper || 'gold-star');
   lights.push({ x: cx, y: sy, r: 40, kind: 'star' });
 
   return makeArt(s, cx, base, { lights, bulbs, star: { x: cx, y: sy } });
+}
+
+export function makeGiantTree(rng, config = {}) {
+  const baseCanvas = makeGiantTreeBase(rng);
+  return { ...decorateGiantTree(baseCanvas, config), baseCanvas };
 }

@@ -1,5 +1,10 @@
 # Christmas Wonderland
 
+0.11 (Phase 2, Personal Memories): player profile (nickname, outfit, join date)
+saved in `localStorage`; first-time onboarding (Pip greeting -> nickname ->
+bedroom wardrobe -> village tips) and returning-player welcome; photo mode with
+Memory Card preview (JPEG 90), 6-photo gallery, PNG save-to-device with Memory
+Card frame, and photo-only Memory Board ("My Photos", 1 photo per player).
 0.10: tap the player's character to open its character card (sample name, tag and
 date; nothing is saved).
 0.9: the player's character can walk across the bridge to the far bank and back,
@@ -41,32 +46,37 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
 | Look around| drag       | drag, arrow keys        |
 | Zoom       | pinch, + - | wheel, `+` `-`          |
 | Re-center  | star button| star button, `0`        |
+| Photo mode | camera button | click; `Esc` exits   |
 | Memory Board | tap it or its badge | click; `Esc` closes |
 | Tree or snowman close-up | tap it or its badge | click; `Esc` closes |
 | Pip's tips   | tap Pip; tap the bubble to go on | click |
-| Character card | tap your own character | click; `Esc` closes |
+| Character card & gallery | tap your own character | click; `Esc` closes |
 | Bedroom      | tap the house button, the `My Home` sign, its badge or that cottage | click; `Esc` goes back |
 | Wardrobe     | tap the button or the wardrobe in the room | click |
 
 ## Structure
 
-    index.html            page shell and camera buttons
-    styles/main.css       full-screen canvas and buttons
+    index.html            page shell, camera buttons and dialogs
+    styles/main.css       full-screen canvas, buttons and dialogs
     src/main.js           wires everything and runs the loop
     src/config.js         tuning values and the reference-to-world conversion
     src/engine/           camera.js  input.js  loop.js  renderer.js  hit.js
-    src/ui/               memory-board.js (window)  memories.js (messages)
+    src/ui/               memory-board.js (photo board and picker)
                           bedroom.js (bedroom and wardrobe window)
                           modal.js (shared window behaviour)
                           closeup.js (tree and snowman window)
                           pip-bubble.js (Pip's speech bubble)
                           profile-card.js (character card window)
+                          name-modal.js (nickname entry and storage notice)
+                          photo-mode.js (photo HUD, preview and full notice)
+                          gallery.js (6-slot gallery, viewer and delete confirm)
     src/art/              palette.js  painter.js  font.js  characters.js
                           buildings.js  trees.js  props.js  ground.js
                           room.js (bedroom)  home-sign.js  pip.js
                           ring.js (player's ring)  badge.js (activity badge)
                           visit-mark.js (sign over the player's head)
                           card-art.js (card icons and pictures)
+                          memory-card.js (PNG Memory Card export)
     src/world/            layout.js (village data)  scene.js (assembly)
                           actors.js (villagers)  player.js (player)
                           outfit.js (wardrobe choices)
@@ -76,7 +86,9 @@ Add `?debug` to the address to see frame rate, draw time and canvas size.
                           (where the player stands to look)
                           pip.js (Pip's behaviour)  guide.js (Pip's words)
                           bridge.js  clearings.js
-                          profile.js (sample card data)
+                          profile.js (card data builder)
+                          storage.js (player profile localStorage)
+                          photos.js (gallery and board localStorage)
     src/effects/          sky.js  lights.js  particles.js  snow.js
     tools/check-layout.mjs  optional layout check (needs Node)
 
@@ -240,9 +252,8 @@ the earlier checks run again.
 ## Not in this milestone
 
 The reference image's title, menus and bottom bar. User-controlled walking,
-camera follow, saved outfits, decorating the tree or snowman, a photo button,
-editing the card, shared decorations and memories (the Memory Board
-photos and messages are samples), tapping on other objects, sound, saving, database,
+camera follow, decorating the tree or snowman, shared decorations and shared
+memories across players (Phase 4), tapping on other objects, sound, database,
 accounts, multiplayer, offline install (PWA).
 
 ## Testing status

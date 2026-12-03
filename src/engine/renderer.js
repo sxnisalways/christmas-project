@@ -111,8 +111,13 @@ export class Renderer {
     const pad = 3;
     const sw = size.w + pad * 2;
     const sh = size.h + pad * 2;
-    // Pip and the player share the villagers' depth order and occlusion.
-    for (const a of [...list, scene.pip, scene.player].sort((p, q) => p.y - q.y)) {
+    // Pip, the player, and displayed visitors share the villagers' depth order and occlusion.
+    const visitors = scene.visitors ? scene.visitors.list : [];
+    const activeSet = new Set([...list, scene.pip, scene.player, ...visitors]);
+    for (const cachedActor of this.sprites.keys()) {
+      if (!activeSet.has(cachedActor)) this.sprites.delete(cachedActor);
+    }
+    for (const a of [...list, scene.pip, scene.player, ...visitors].sort((p, q) => p.y - q.y)) {
       const x = Math.round(a.x) - size.ax - pad;
       const y = Math.round(a.y) - size.ay - pad;
       if (x - left > w || y - top > h || x + sw < left || y + sh < top) continue;
@@ -144,7 +149,7 @@ export class Renderer {
     g.fillRect(pad + 7, pad + size.ay - 1, 14, 3);
     g.fillRect(pad + 9, pad + size.ay - 2, 10, 5);
     // Under the sprite, and erased with it where something nearer is in front.
-    if (a.ring && !clean) paintRing(g, pad + size.ax, pad + size.ay);
+    if (a.ring && !clean) paintRing(g, pad + size.ax, pad + size.ay, a.ring === 'visitor' ? 'visitor' : 'player');
     g.save();
     if (a.flip) {
       g.translate(sw, 0);

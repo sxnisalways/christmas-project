@@ -19,7 +19,7 @@ const CROSS_EVERY = { min: 120, max: 180 };   // seconds from one crossing to th
 const CROSS_REST = { min: 3, max: 5 };        // seconds on the far bank
 const CROSS_FROM = 0.6;        // already this far over the bridge: not worth a trip
 
-export function createWalker(player, map, { spots = [], random = Math.random } = {}) {
+export function createWalker(player, map, { spots = [], random = Math.random, canCrossBridge = true } = {}) {
   let route = [];
   let wait = 2.5;              // stand at the start so visitors can find the player
   let turning = 0;
@@ -112,7 +112,7 @@ export function createWalker(player, map, { spots = [], random = Math.random } =
       crossing = null;
       return true;
     }
-    if (crossAfter <= 0 && map.bridge.along(player) >= CROSS_FROM && goTo(map.bridge.farSide)) {
+    if (canCrossBridge && crossAfter <= 0 && map.bridge.along(player) >= CROSS_FROM && goTo(map.bridge.farSide)) {
       crossing = 'over';
       crossAfter = between(CROSS_EVERY);
       return true;

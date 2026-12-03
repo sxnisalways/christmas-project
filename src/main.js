@@ -36,6 +36,8 @@ import { createPhotoStorage } from './world/photos.js';
 import { createTreeStorage, createSnowmanStorage } from './world/decorations.js';
 import { createEventManager } from './world/events.js';
 import { createCommunityService } from './net/community.js';
+import { createVisitors } from './world/visitors.js';
+import { createVisitorPanel } from './ui/visitor-panel.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -46,6 +48,7 @@ function start() {
     fx: document.getElementById('fx'),
   };
   const controls = document.getElementById('controls');
+  const hudTopLeft = document.getElementById('hud-top-left');
   const eventBanner = document.getElementById('event-banner');
   const debug = document.getElementById('debug');
   const params = new URLSearchParams(location.search);
@@ -61,6 +64,7 @@ function start() {
     treeConfig: treeStorage.config,
     snowmanParts: snowmanStorage.customized ? snowmanStorage.data.parts : null,
   });
+  scene.visitors = createVisitors(scene);
   const storage = createPlayerStorage(scene.player.look);
   const photos = createPhotoStorage();
   if (storage.onboarded) scene.player.setLook(storage.look);
@@ -243,10 +247,38 @@ function start() {
       gallery.open();
     },
   });
+  let visitorPanel = null;
+  const openVisitorCard = (visitor) => {
+    if (!visitor) return;
+    profileCard.show({
+      name: visitor.name,
+      tag: 'ผู้มาเยือนออนไลน์',
+      joined: visitor.joinedText || '',
+      caption: visitor.bio || 'Merry Christmas!',
+      visitor: true,
+      portraitCanvas: visitor.frames.stand,
+      latestPhoto: visitor.featuredPhotoUrl ? { dataUrl: visitor.featuredPhotoUrl } : null,
+      onRemoveVisitor() {
+        scene.visitors.remove(visitor.id);
+        if (visitorPanel) visitorPanel.syncButton();
+      },
+    });
+  };
+
+  visitorPanel = createVisitorPanel({
+    root: document.getElementById('visitor-modal'),
+    button: document.getElementById('visitors-btn'),
+    labelsRoot: document.getElementById('visitor-labels'),
+    community,
+    visitors: scene.visitors,
+    onSelectVisitor: openVisitorCard,
+  });
+  visitorPanel.startSync();
+
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
-    || snowmanBuilder.isOpen || profileCard.isOpen || nameModal.isOpen || noticeModal.isOpen
-    || gallery.isOpen || photoMode.isBlockingCamera;
+    || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
+    || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
@@ -320,10 +352,21 @@ function start() {
   const offMiddle = (r, x, y) => Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
   const tapsPip = (x, y) => onPip(x, y)
     && !(onPlayer(x, y) && offMiddle(playerRect(), x, y) < offMiddle(pipRect(), x, y));
+  const visitorAt = (x, y) => {
+    let best = null;
+    for (const v of scene.visitors.list) {
+      const rect = around(v, 11, 39, 3);
+      if (!inside(rect, x, y)) continue;
+      const dist = offMiddle(rect, x, y);
+      if (!best || dist < best.dist) best = { visitor: v, dist };
+    }
+    return best ? { open: () => openVisitorCard(best.visitor) } : null;
+  };
   // What a tap on the village itself opens: the middle of an activity badge comes
-  // first, then the user's character, then the places.
+  // first, then the user's character, then displayed visitors, then the places.
   const targetAt = (x, y) => hotspots.onBadge(x, y, stage)
     || (onPlayer(x, y) ? { open: () => profileCard.show(buildProfile(storage, photos)) } : null)
+    || visitorAt(x, y)
     || hotspots.at(x, y, stage);
   const syncBubble = () => {
     const { line } = guide;
@@ -387,9 +430,12 @@ function start() {
     // Indoors the village is fully covered: draw only the room.
     if (bedroom.isOpen) {
       eventBanner.hidden = true;
+      if (hudTopLeft) hudTopLeft.hidden = true;
+      visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
       bedroom.update(dt);
       return;
     }
+    if (hudTopLeft) hudTopLeft.hidden = photoMode.isActive;
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);
     const begin = performance.now();
@@ -407,15 +453,21 @@ function start() {
       eventBanner.textContent = eventState.banner;
     }
     const storm = eventState.id === 'snowstorm' ? eventState.strength : 0;
+    const pausedWalk = windowOpen() || photoMode.isActive;
     if (!calm) {
       scene.actors.update(dt, eventState);
       scene.pip.update(dt, { talking: !!guide.line, eventState });
-      walker.update(dt, { paused: windowOpen() || photoMode.isActive });
+      walker.update(dt, { paused: pausedWalk });
+      scene.visitors.update(dt, { paused: pausedWalk });
     }
     effects.particles.update(dt);
     effects.eventsFx.update(dt, eventState);
     effects.snow.update(dt, storm);
     renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
+    visitorPanel.syncLabels({
+      hidden: photoMode.isActive || windowOpen(),
+      project: (v) => around(v, 11, 41, 0),
+    });
     cost += performance.now() - begin;
     frames += 1;
     if (dt > 0) fps += (1 / dt - fps) * 0.08;
@@ -424,6 +476,7 @@ function start() {
       if (average > 18) {
         effects.snow.reduce();
         effects.eventsFx.reduce();
+        scene.visitors.reduce();
       }
       if (showDebug) {
         debug.hidden = false;
@@ -438,9 +491,9 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
-    nameModal, noticeModal, photoMode, gallery, storage, photos, treeStorage, snowmanStorage,
-    community, events, walker, guide, badges: effects.badges.spots, visitSpots,
-    marks: () => effects.badges.marked,
+    visitorPanel, visitors: scene.visitors, nameModal, noticeModal, photoMode, gallery,
+    storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
+    badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
   };
 }
 

@@ -25,6 +25,17 @@
     <button type="button" data-action="recenter" aria-label="Center on the tree">&#9733;</button>
   </nav>
 
+  <div id="hud-top-left" lang="th">
+    <button type="button" id="visitors-btn" class="hud-pill" aria-label="ผู้มาเยือน">
+      <span class="hud-pill-dot" aria-hidden="true"></span>
+      <canvas data-icon="people" data-scale="2" aria-hidden="true"></canvas>
+      <span class="hud-pill-label">ผู้มาเยือน</span>
+      <span class="hud-pill-count" hidden></span>
+    </button>
+  </div>
+
+  <div id="visitor-labels" lang="th" aria-label="ชื่อผู้มาเยือนในหมู่บ้าน" hidden></div>
+
   <div id="pip-bubble" lang="th" role="group" aria-label="Pip" hidden>
     <button type="button" class="pip-next"><span class="pip-name" aria-hidden="true">Pip</span><span class="pip-text" aria-live="polite"></span></button>
     <button type="button" class="pip-skip">ข้าม</button>
@@ -128,6 +139,7 @@
             <p><small>เข้าร่วมเมื่อ</small><strong></strong></p>
           </div>
           <button type="button" class="card-gallery-btn">แกลเลอรี (0/6)</button>
+          <button type="button" class="card-gallery-btn card-visitor-remove" hidden>นำออกจากฉาก</button>
         </div>
         <div class="card-moment">
           <div class="card-photo">
@@ -143,6 +155,22 @@
       </div>
       <canvas class="card-holly" data-icon="holly" data-scale="4" aria-hidden="true"></canvas>
       <button type="button" class="card-x" data-close aria-label="ปิดหน้าต่าง"><canvas data-icon="close" data-scale="3" aria-hidden="true"></canvas></button>
+    </section>
+  </div>
+
+  <div id="visitor-modal" class="modal" lang="th" hidden>
+    <section class="memory-window visitor-window" role="dialog" aria-modal="true" aria-labelledby="visitor-title">
+      <header>
+        <h2 id="visitor-title">ผู้มาเยือน</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="visitor-toolbar">
+        <p class="visitor-summary">ออนไลน์ตอนนี้ 0 คน · แสดงในหมู่บ้าน 0/6</p>
+        <button type="button" class="dialog-btn soft visitor-refresh-btn" data-visitor-refresh>รีเฟรช</button>
+      </div>
+      <p class="visitor-state" hidden></p>
+      <div class="visitor-list" tabindex="0"></div>
+      <footer><button type="button" class="memory-done" data-close>ปิดหน้าต่าง</button></footer>
     </section>
   </div>
 

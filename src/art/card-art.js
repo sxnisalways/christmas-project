@@ -64,7 +64,7 @@ export function paintPortraitBackdrop(canvas, w, h) {
 // The part of the world in the picture, and where the character stands in it (art px).
 export const PHOTO = { x: 566, y: 550, w: 172, h: 150, stand: { x: 716, y: 690 } };
 
-export function paintMemoryPhoto(canvas, scene) {
+export function paintMemoryPhoto(canvas, scene, characterCanvas = null) {
   const { x, y, w, h, stand } = PHOTO;
   const { size } = scene.actors;
   canvas.width = w;
@@ -77,7 +77,7 @@ export function paintMemoryPhoto(canvas, scene) {
   const behind = scene.objects.filter((o) => o.depth <= stand.y + 4);
   const draw = (o) => g.drawImage(o.image, o.x - x, o.y - y);
   behind.filter((o) => o.depth <= stand.y).forEach(draw);
-  g.drawImage(scene.player.frames.stand, stand.x - size.ax - x, stand.y - size.ay - y);
+  g.drawImage(characterCanvas || scene.player.frames.stand, stand.x - size.ax - x, stand.y - size.ay - y);
   behind.filter((o) => o.depth > stand.y).forEach(draw);
   for (const b of scene.bulbs) {
     g.fillStyle = b.color;

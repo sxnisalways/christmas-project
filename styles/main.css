@@ -1355,3 +1355,199 @@ html, body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Phase 4 Step 2: Top-left HUD pill, floating visitor name tags & Visitor Panel */
+#hud-top-left {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 5px 10px;
+  font: 700 13px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+  background: rgba(14, 24, 66, 0.88);
+  border: 2px solid #ffd35a;
+  box-shadow: 0 3px 0 #060a22;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hud-pill:active { transform: translateY(1px); }
+.hud-pill:focus-visible { outline: 3px solid #fff1b4; outline-offset: 2px; }
+.hud-pill canvas { image-rendering: pixelated; flex-shrink: 0; }
+.hud-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8e96b8;
+  border: 1px solid #060a22;
+  flex-shrink: 0;
+}
+.hud-pill-dot.online { background: #62f57e; }
+.hud-pill-count {
+  padding: 1px 6px;
+  font-size: 11.5px;
+  color: #241639;
+  background: #ffd35a;
+}
+
+#visitor-labels {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.visitor-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 7px;
+  font: 700 11.5px/1.25 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+  background: rgba(14, 24, 66, 0.84);
+  border: 1.5px solid #8ef2ff;
+  box-shadow: 0 2px 0 rgba(6, 10, 34, 0.75);
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.visitor-tag:focus-visible { outline: 2px solid #ffd35a; outline-offset: 1px; }
+
+.visitor-window {
+  width: min(520px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.visitor-window header h2 {
+  color: #fff8e6;
+  text-shadow: 0 2px 0 #241639;
+}
+.visitor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 8px;
+  background: #f5ecdc;
+  border-bottom: 2px solid #d4bfa0;
+}
+.visitor-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: #241639;
+}
+.visitor-refresh-btn {
+  padding: 5px 10px;
+  min-height: 32px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+.visitor-state {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5c3a2e;
+  background: #fff7e6;
+  border-bottom: 2px solid #e0cba8;
+}
+.visitor-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #faf3e5;
+}
+.visitor-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #fffdf7;
+  border: 2px solid #241639;
+  box-shadow: 0 2px 0 rgba(36, 22, 57, 0.2);
+}
+.visitor-avatar-wrap {
+  width: 44px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a2456;
+  border: 2px solid #241639;
+  flex-shrink: 0;
+}
+.visitor-avatar {
+  width: 34px;
+  height: 50px;
+  image-rendering: pixelated;
+}
+.visitor-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.visitor-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.visitor-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3fae5a;
+  flex-shrink: 0;
+}
+.visitor-name {
+  font-size: 15px;
+  color: #241639;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visitor-bio {
+  font-size: 12.5px;
+  color: #5c4a6b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visitor-toggle {
+  min-width: 96px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.visitor-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.card-visitor-remove {
+  background: #f0dfcc;
+  color: #703a4c;
+}
+
+@media (max-width: 420px) {
+  .hud-pill { padding: 4px 8px; font-size: 12px; min-height: 34px; }
+  .visitor-row { gap: 8px; padding: 7px 8px; }
+  .visitor-toggle { min-width: 82px; font-size: 12px; padding: 6px 8px; }
+}
+

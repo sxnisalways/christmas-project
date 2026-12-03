@@ -28,7 +28,9 @@ export function createProfileCard(root, scene, {
   const bioEditButton = find('.card-bio-edit');
   const captionSpan = find('.card-caption .card-bio-text') || find('.card-caption span');
   const galleryButton = find('.card-gallery-btn');
+  const removeVisitorButton = find('.card-visitor-remove');
   const note = find('.card-note');
+  let onRemoveVisitor = null;
 
   // True when the photo leaves the words beside it too little room.
   const spills = () => {
@@ -109,6 +111,13 @@ export function createProfileCard(root, scene, {
   if (galleryButton && onOpenGallery) {
     galleryButton.addEventListener('click', () => onOpenGallery());
   }
+  if (removeVisitorButton) {
+    removeVisitorButton.addEventListener('click', () => {
+      const cb = onRemoveVisitor;
+      modal.close();
+      if (cb) cb();
+    });
+  }
 
   function updateNote(profile) {
     if (profile.sample) {
@@ -137,17 +146,19 @@ export function createProfileCard(root, scene, {
         latestImg.removeAttribute('src');
       }
       photo.hidden = false;
-      paintMemoryPhoto(photo, scene);
+      paintMemoryPhoto(photo, scene, profile.portraitCanvas || null);
     }
   }
 
   function show(profile) {
+    onRemoveVisitor = typeof profile.onRemoveVisitor === 'function' ? profile.onRemoveVisitor : null;
     nameHeading.textContent = profile.name;
     find('.card-tag span').textContent = profile.tag;
     find('.card-date strong').textContent = profile.joined;
     if (captionSpan) captionSpan.textContent = profile.caption;
     if (editButton) editButton.hidden = Boolean(profile.sample || profile.visitor || !onEditName);
     if (bioEditButton) bioEditButton.hidden = Boolean(profile.sample || profile.visitor || !onEditBio);
+    if (removeVisitorButton) removeVisitorButton.hidden = !Boolean(profile.visitor && onRemoveVisitor);
     updateNote(profile);
     // Painted on every opening, so a new outfit shows.
     const { size } = scene.actors;

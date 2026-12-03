@@ -1,10 +1,12 @@
-// Photo gallery (6 slots), full-size Memory Card viewer, and delete confirmation
-// dialog (Phase 2 Step 3). Save-to-device PNG export is added in Step 4.
+// Photo gallery (6 slots), full-size Memory Card viewer, PNG save-to-device,
+// and delete confirmation dialog (Phase 2 Steps 3–4).
 export function createGallery({
   galleryRoot,
   viewerRoot,
   confirmRoot,
+  fallbackRoot = null,
   photos,
+  onSavePhoto = null,
   onChange = null,
 }) {
   const countBadge = galleryRoot.querySelector('.gallery-count');
@@ -15,13 +17,18 @@ export function createGallery({
   const viewerName = viewerRoot.querySelector('.mcard-name');
   const viewerDate = viewerRoot.querySelector('.mcard-date');
   const viewerBackBtn = viewerRoot.querySelector('[data-viewer-back]');
+  const viewerSaveBtn = viewerRoot.querySelector('[data-viewer-save]');
   const viewerDeleteBtn = viewerRoot.querySelector('[data-viewer-delete]');
 
   const confirmCancelBtn = confirmRoot.querySelector('[data-confirm-cancel]');
   const confirmDeleteBtn = confirmRoot.querySelector('[data-confirm-delete]');
 
+  const fallbackImg = fallbackRoot ? fallbackRoot.querySelector('img') : null;
+  const fallbackCloseBtn = fallbackRoot ? fallbackRoot.querySelector('[data-close]') : null;
+
   let currentId = null;
   let pressed = null;
+  let saving = false;
 
   function render() {
     const items = photos.list();
@@ -75,7 +82,12 @@ export function createGallery({
     closeBtn.focus({ preventScroll: true });
   }
 
+  function closeFallback() {
+    if (fallbackRoot) fallbackRoot.hidden = true;
+  }
+
   function close() {
+    closeFallback();
     confirmRoot.hidden = true;
     viewerRoot.hidden = true;
     galleryRoot.hidden = true;
@@ -90,11 +102,16 @@ export function createGallery({
     viewerImg.style.aspectRatio = `${item.width} / ${item.height}`;
     viewerName.textContent = item.name;
     viewerDate.textContent = item.dateText;
+    if (viewerSaveBtn) {
+      viewerSaveBtn.disabled = false;
+      viewerSaveBtn.textContent = 'บันทึกลงเครื่อง';
+    }
     viewerRoot.hidden = false;
     viewerBackBtn.focus({ preventScroll: true });
   }
 
   function closeViewer() {
+    closeFallback();
     confirmRoot.hidden = true;
     viewerRoot.hidden = true;
     currentId = null;
@@ -109,6 +126,7 @@ export function createGallery({
   function confirmDelete() {
     if (!currentId) return;
     photos.remove(currentId);
+    closeFallback();
     confirmRoot.hidden = true;
     viewerRoot.hidden = true;
     currentId = null;
@@ -117,21 +135,50 @@ export function createGallery({
     closeBtn.focus({ preventScroll: true });
   }
 
+  async function saveCurrentPhoto() {
+    if (!currentId || !onSavePhoto || saving) return;
+    const item = photos.get(currentId);
+    if (!item) return;
+    saving = true;
+    if (viewerSaveBtn) {
+      viewerSaveBtn.disabled = true;
+      viewerSaveBtn.textContent = 'กำลังบันทึก...';
+    }
+    try {
+      const result = await onSavePhoto(item);
+      if (result && result.method === 'fallback' && fallbackRoot && fallbackImg) {
+        fallbackImg.src = result.dataUrl;
+        fallbackRoot.hidden = false;
+        if (fallbackCloseBtn) fallbackCloseBtn.focus({ preventScroll: true });
+      }
+    } finally {
+      saving = false;
+      if (viewerSaveBtn) {
+        viewerSaveBtn.disabled = false;
+        viewerSaveBtn.textContent = 'บันทึกลงเครื่อง';
+      }
+    }
+  }
+
   closeBtn.addEventListener('click', close);
   viewerBackBtn.addEventListener('click', closeViewer);
+  if (viewerSaveBtn) viewerSaveBtn.addEventListener('click', saveCurrentPhoto);
   viewerDeleteBtn.addEventListener('click', openConfirm);
+  if (fallbackCloseBtn) fallbackCloseBtn.addEventListener('click', closeFallback);
   confirmCancelBtn.addEventListener('click', () => {
     confirmRoot.hidden = true;
     viewerDeleteBtn.focus({ preventScroll: true });
   });
   confirmDeleteBtn.addEventListener('click', confirmDelete);
 
-  // Allow backdrop taps to close gallery / viewer / confirm cleanly.
-  for (const [el, handler] of [
+  // Allow backdrop taps to close gallery / viewer / confirm / fallback cleanly.
+  const backdrops = [
     [galleryRoot, close],
     [viewerRoot, closeViewer],
     [confirmRoot, () => { confirmRoot.hidden = true; }],
-  ]) {
+  ];
+  if (fallbackRoot) backdrops.push([fallbackRoot, closeFallback]);
+  for (const [el, handler] of backdrops) {
     el.addEventListener('pointerdown', (e) => {
       pressed = { el, target: e.target, x: e.clientX, y: e.clientY };
     });
@@ -147,7 +194,11 @@ export function createGallery({
 
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!confirmRoot.hidden) {
+    if (fallbackRoot && !fallbackRoot.hidden) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeFallback();
+    } else if (!confirmRoot.hidden) {
       e.preventDefault();
       e.stopImmediatePropagation();
       confirmRoot.hidden = true;
@@ -167,8 +218,13 @@ export function createGallery({
     close,
     render,
     openViewer,
-    get isOpen() { return !galleryRoot.hidden || !viewerRoot.hidden || !confirmRoot.hidden; },
+    saveCurrentPhoto,
+    get isOpen() {
+      return !galleryRoot.hidden || !viewerRoot.hidden || !confirmRoot.hidden
+        || Boolean(fallbackRoot && !fallbackRoot.hidden);
+    },
     get isViewerOpen() { return !viewerRoot.hidden; },
     get isConfirmOpen() { return !confirmRoot.hidden; },
+    get isFallbackOpen() { return Boolean(fallbackRoot && !fallbackRoot.hidden); },
   };
 }

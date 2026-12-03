@@ -26,6 +26,7 @@ import { createNameModal, createNoticeModal } from './ui/name-modal.js';
 import { createPhotoMode } from './ui/photo-mode.js';
 import { createGallery } from './ui/gallery.js';
 import { paintIcon } from './art/card-art.js';
+import { exportMemoryCardPng } from './art/memory-card.js';
 import { buildProfile } from './world/profile.js';
 import { createPlayerStorage } from './world/storage.js';
 import { createPhotoStorage } from './world/photos.js';
@@ -121,7 +122,9 @@ function start() {
     galleryRoot: document.getElementById('gallery-modal'),
     viewerRoot: document.getElementById('photo-viewer'),
     confirmRoot: document.getElementById('delete-confirm'),
+    fallbackRoot: document.getElementById('save-fallback'),
     photos,
+    onSavePhoto: (photo) => exportMemoryCardPng(photo),
     onChange() {
       if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
     },

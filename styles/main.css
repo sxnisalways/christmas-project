@@ -843,42 +843,95 @@ html, body {
 #photo-full { z-index: 12; }
 #gallery-modal { z-index: 13; }
 #photo-viewer { z-index: 14; }
+#save-fallback { z-index: 15; }
 #delete-confirm { z-index: 15; }
 #notice-modal { z-index: 16; }
 
+.photo-stage-modal {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
 .photo-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
+  min-height: 0;
 }
 .photo-stage-title {
-  font: 700 17px/1.3 system-ui, -apple-system, sans-serif;
+  flex: none;
+  font: 700 16px/1.3 system-ui, -apple-system, sans-serif;
+  text-align: center;
   color: #fff1b4;
   text-shadow: 0 2px 0 #241639;
 }
-.mcard-full { max-width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 130px); display: flex; }
-.mcard-full .mcard-in { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; }
-.mcard-full .mcard-photo { flex: 1 1 auto; min-height: 0; }
+.mcard-full {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: min(760px, 100%);
+  max-height: 100%;
+  display: flex;
+}
+.mcard-full .mcard-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+.mcard-full .mcard-photo {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
 .mcard-full .mcard-photo img {
   max-width: 100%;
-  max-height: calc(100vh - 205px);
+  max-height: 100%;
+  min-height: 0;
   width: auto;
   height: auto;
   object-fit: contain;
 }
+.mcard-full .mcard-cap { flex: none; }
+.save-fallback-frame {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: min(760px, 100%);
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.save-fallback-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+  -webkit-touch-callout: default;
+  touch-action: auto;
+}
 .photo-stage-actions {
+  flex: none;
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+  max-width: 100%;
 }
 .photo-stage-actions .dialog-btn {
-  min-width: 104px;
+  min-width: 84px;
   min-height: 44px;
-  padding: 6px 16px;
+  padding: 6px 14px;
   font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
   border: 3px solid #241639;
   touch-action: manipulation;
   cursor: pointer;
@@ -900,6 +953,7 @@ html, body {
   box-shadow: inset 0 0 0 2px #f36a68, 0 3px 0 #241639;
 }
 .photo-stage-actions .dialog-btn:active { transform: translateY(2px); }
+.photo-stage-actions .dialog-btn:disabled { opacity: 0.7; cursor: wait; }
 .photo-stage-actions .dialog-btn:focus-visible { outline: 3px solid #fff1b4; outline-offset: 2px; }
 
 /* Gallery modal (6 slots) */
@@ -974,11 +1028,17 @@ html, body {
   .gallery-in { padding: 12px; gap: 10px; }
   .gallery-empty { min-height: 116px; }
 }
+@media (max-width: 359px) {
+  .photo-stage-actions { gap: 6px; }
+  .photo-stage-actions .dialog-btn { min-width: 64px; padding: 6px 10px; font-size: 13.5px; }
+}
 @media (max-height: 500px) {
+  #controls.photo-active { flex-direction: column; }
+  #controls.photo-active button { margin: 6px 0 0; }
   .photo-banner { top: calc(10px + env(safe-area-inset-top, 0px)); padding: 5px 10px; font-size: 12.5px; }
   .photo-bar { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .photo-shutter { width: 56px; height: 56px; }
-  .mcard-full .mcard-photo img { max-height: calc(100vh - 155px); }
+  .photo-stage { gap: 6px; }
   .gallery-in { padding: 10px; gap: 8px; }
   .gallery-empty { min-height: 92px; }
 }

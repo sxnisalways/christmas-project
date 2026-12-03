@@ -6,6 +6,8 @@ import { drawText, textWidth } from '../art/font.js';
 import { PAL } from '../art/palette.js';
 import { createModal } from './modal.js';
 
+import { compressBoardPhoto } from '../net/community.js';
+
 const TITLE = 'Memory Board';
 
 // The title uses the same bitmap letters as the sign in the village.
@@ -19,7 +21,7 @@ function paintTitle(canvas) {
   canvas.getContext('2d').drawImage(s.canvas, 0, 0);
 }
 
-function makeThumbCard(item, { asButton = true } = {}) {
+function makeThumbCard(item, { asButton = true, lazy = false } = {}) {
   const el = document.createElement(asButton ? 'button' : 'div');
   if (asButton) el.type = 'button';
   el.className = 'mcard mcard-thumb board-card';
@@ -30,7 +32,8 @@ function makeThumbCard(item, { asButton = true } = {}) {
   const frame = document.createElement('span');
   frame.className = 'mcard-photo';
   const img = document.createElement('img');
-  img.src = item.dataUrl;
+  if (lazy) img.loading = 'lazy';
+  img.src = item.dataUrl || item.photoUrl;
   img.alt = '';
   frame.append(img);
 
@@ -52,16 +55,136 @@ function makeThumbCard(item, { asButton = true } = {}) {
 export function createMemoryBoard(root, {
   pickerRoot = null,
   photos = null,
+  community = null,
   onViewPhoto = null,
+  onViewCommunityPhoto = null,
 } = {}) {
   paintTitle(root.querySelector('h2 canvas'));
   const heading = root.querySelector('.board-heading');
-  const grid = root.querySelector('.board-grid');
+  const syncStatus = root.querySelector('.board-sync-status');
+  const grid = root.querySelector('.board-grid:not(.board-community-grid)');
+  const communityTitle = root.querySelector('.board-community-title');
+  const communityState = root.querySelector('.board-community-state');
+  const communityGrid = root.querySelector('.board-community-grid');
+  const refreshBtn = root.querySelector('[data-board-refresh]');
 
   const pickerGrid = pickerRoot ? pickerRoot.querySelector('.picker-grid') : null;
   const pickerNote = pickerRoot ? pickerRoot.querySelector('.picker-note') : null;
   const pickerClose = pickerRoot ? pickerRoot.querySelector('[data-close]') : null;
   let pickerPressed = null;
+
+  let communityPosts = [];
+  let loadingCommunity = false;
+  let communityError = '';
+
+  function setSyncNote(text, isError = false) {
+    if (!syncStatus) return;
+    syncStatus.textContent = text;
+    syncStatus.hidden = !text;
+    syncStatus.classList.toggle('error', isError);
+  }
+
+  async function syncPublish(photoId) {
+    if (!community || !community.isOnlineAvailable || !photos) return;
+    const item = photos.get(photoId);
+    if (!item) return;
+    setSyncNote('กำลังแชร์รูปขึ้นบอร์ดหมู่บ้าน...');
+    try {
+      const prepared = await compressBoardPhoto(item.dataUrl);
+      await community.publishBoardPhoto({
+        blob: prepared.blob,
+        dataUrl: prepared.dataUrl,
+        width: prepared.width,
+        height: prepared.height,
+        takenDate: item.date,
+      });
+      setSyncNote('แชร์รูปขึ้นบอร์ดหมู่บ้านแล้ว');
+      await refreshCommunity();
+    } catch {
+      setSyncNote('เก็บในเครื่องแล้ว แต่ยังอัปโหลดขึ้นบอร์ดชุมชนไม่สำเร็จ', true);
+    }
+  }
+
+  async function syncRemove() {
+    if (!community || !community.isOnlineAvailable) return;
+    setSyncNote('กำลังนำรูปออกจากบอร์ดหมู่บ้าน...');
+    try {
+      await community.removeBoardPhoto();
+      setSyncNote('');
+      await refreshCommunity();
+    } catch {
+      setSyncNote('นำออกจากเครื่องแล้ว แต่ยังอัปเดตบอร์ดชุมชนไม่สำเร็จ', true);
+    }
+  }
+
+  function renderCommunity() {
+    if (!communityGrid || !communityState) return;
+    communityGrid.textContent = '';
+
+    if (!community || community.mode === 'offline') {
+      if (communityTitle) communityTitle.textContent = 'ความทรงจำของเพื่อนร่วมหมู่บ้าน';
+      communityState.hidden = false;
+      communityState.textContent = 'โหมดออฟไลน์ — เชื่อมต่อเซิร์ฟเวอร์ชุมชนเพื่อชมรูปที่เพื่อนร่วมหมู่บ้านแชร์ไว้ (หรือเปิด ?mock=1 เพื่อทดลอง)';
+      return;
+    }
+
+    if (loadingCommunity && !communityPosts.length) {
+      communityState.hidden = false;
+      communityState.textContent = 'กำลังโหลดภาพความทรงจำของเพื่อนร่วมหมู่บ้าน...';
+      return;
+    }
+
+    if (communityError) {
+      communityState.hidden = false;
+      communityState.textContent = communityError;
+      return;
+    }
+
+    const selfId = community.userId;
+    const visible = communityPosts.filter((p) => p.photoUrl && p.userId !== selfId);
+    if (communityTitle) {
+      communityTitle.textContent = `ความทรงจำของเพื่อนร่วมหมู่บ้าน (${visible.length})`;
+    }
+
+    if (!visible.length) {
+      communityState.hidden = false;
+      communityState.textContent = 'ยังไม่มีเพื่อนแชร์รูปบนบอร์ด ลองแชร์รูปแรกของหมู่บ้านดูนะ';
+      return;
+    }
+
+    communityState.hidden = true;
+    for (const post of visible) {
+      const wrap = document.createElement('div');
+      wrap.className = 'board-item community-board-item';
+      wrap.dataset.communityUser = post.userId;
+
+      const card = makeThumbCard(post, { asButton: true, lazy: true });
+      card.setAttribute('aria-label', `ดูรูปความทรงจำของ ${post.name} ${post.dateText}`);
+      if (onViewCommunityPhoto) card.addEventListener('click', () => onViewCommunityPhoto(post));
+
+      wrap.append(card);
+      communityGrid.append(wrap);
+    }
+  }
+
+  async function refreshCommunity() {
+    if (!community || !community.isOnlineAvailable) {
+      communityPosts = [];
+      renderCommunity();
+      return;
+    }
+    loadingCommunity = true;
+    communityError = '';
+    renderCommunity();
+    try {
+      communityPosts = await community.fetchBoardPosts({ limit: 24 });
+    } catch {
+      communityError = 'โหลดบอร์ดชุมชนไม่สำเร็จ ลองกดรีเฟรชอีกครั้งนะ';
+    } finally {
+      loadingCommunity = false;
+      renderCommunity();
+    }
+  }
 
   function render() {
     if (!photos || !grid) return;
@@ -86,6 +209,7 @@ export function createMemoryBoard(root, {
         e.stopPropagation();
         photos.removeFromBoard(item.id);
         render();
+        syncRemove();
       });
 
       wrap.append(card, removeBtn);
@@ -100,6 +224,8 @@ export function createMemoryBoard(root, {
       addBtn.addEventListener('click', openPicker);
       grid.append(addBtn);
     }
+
+    renderCommunity();
   }
 
   function renderPicker() {
@@ -130,6 +256,7 @@ export function createMemoryBoard(root, {
           photos.addToBoard(item.id);
           closePicker();
           render();
+          syncPublish(item.id);
         });
       }
       pickerGrid.append(card);
@@ -146,6 +273,10 @@ export function createMemoryBoard(root, {
   function closePicker() {
     if (!pickerRoot || pickerRoot.hidden) return;
     pickerRoot.hidden = true;
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => refreshCommunity());
   }
 
   if (pickerRoot) {
@@ -173,7 +304,11 @@ export function createMemoryBoard(root, {
 
   const modal = createModal(root, {
     scroller: root.querySelector('.memory-scroll'),
-    onOpen: render,
+    onOpen() {
+      setSyncNote('');
+      render();
+      refreshCommunity();
+    },
     onClose: closePicker,
   });
 
@@ -181,9 +316,15 @@ export function createMemoryBoard(root, {
     open: modal.open,
     close: modal.close,
     render,
+    refreshCommunity,
+    syncRemove,
     openPicker,
     closePicker,
     get isOpen() { return modal.isOpen || Boolean(pickerRoot && !pickerRoot.hidden); },
     get isPickerOpen() { return Boolean(pickerRoot && !pickerRoot.hidden); },
+    get communityCount() {
+      const selfId = community ? community.userId : null;
+      return communityPosts.filter((p) => p.photoUrl && p.userId !== selfId).length;
+    },
   };
 }

@@ -103,9 +103,24 @@ export function createGallery({
     viewerName.textContent = item.name;
     viewerDate.textContent = item.dateText;
     if (viewerSaveBtn) {
+      viewerSaveBtn.hidden = false;
       viewerSaveBtn.disabled = false;
       viewerSaveBtn.textContent = 'บันทึกลงเครื่อง';
     }
+    if (viewerDeleteBtn) viewerDeleteBtn.hidden = false;
+    viewerRoot.hidden = false;
+    viewerBackBtn.focus({ preventScroll: true });
+  }
+
+  function openCommunityViewer(post) {
+    if (!post || !post.photoUrl) return;
+    currentId = null;
+    viewerImg.src = post.photoUrl;
+    viewerImg.style.aspectRatio = `${post.width || 4} / ${post.height || 3}`;
+    viewerName.textContent = post.name || '';
+    viewerDate.textContent = post.dateText || '';
+    if (viewerSaveBtn) viewerSaveBtn.hidden = true;
+    if (viewerDeleteBtn) viewerDeleteBtn.hidden = true;
     viewerRoot.hidden = false;
     viewerBackBtn.focus({ preventScroll: true });
   }
@@ -218,6 +233,7 @@ export function createGallery({
     close,
     render,
     openViewer,
+    openCommunityViewer,
     saveCurrentPhoto,
     get isOpen() {
       return !galleryRoot.hidden || !viewerRoot.hidden || !confirmRoot.hidden

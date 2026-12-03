@@ -132,7 +132,9 @@ function start() {
   const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'), {
     pickerRoot: document.getElementById('board-picker'),
     photos,
+    community,
     onViewPhoto: (id) => { if (gallery) gallery.openViewer(id); },
+    onViewCommunityPhoto: (post) => { if (gallery) gallery.openCommunityViewer(post); },
   });
   const pickerCloseCanvas = document.querySelector('#board-picker .card-x canvas[data-icon]');
   if (pickerCloseCanvas) paintIcon(pickerCloseCanvas, 'close', 3);
@@ -191,6 +193,7 @@ function start() {
     onSavePhoto: (photo) => exportMemoryCardPng(photo),
     onChange() {
       if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
+      if (photos.boardCount === 0) memoryBoard.syncRemove();
       if (memoryBoard.isOpen) memoryBoard.render();
     },
   });

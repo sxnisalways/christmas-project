@@ -111,6 +111,99 @@ function normalizeBoardRow(row) {
   };
 }
 
+function makeMockCardUrl(skyTop, skyBot, accent, label) {
+  if (typeof document === 'undefined') return 'data:image/jpeg;base64,';
+  const c = document.createElement('canvas');
+  c.width = 240;
+  c.height = 180;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 120);
+  grad.addColorStop(0, skyTop);
+  grad.addColorStop(1, skyBot);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 240, 180);
+  // Snow hills
+  g.fillStyle = '#d9d3f4';
+  g.fillRect(0, 114, 240, 66);
+  g.fillStyle = '#f4f0ff';
+  g.fillRect(0, 122, 240, 58);
+  // Mini pixel pine tree
+  g.fillStyle = '#2d7a4f';
+  g.fillRect(108, 72, 24, 52);
+  g.fillRect(98, 92, 44, 30);
+  g.fillRect(88, 108, 64, 20);
+  g.fillStyle = accent;
+  g.fillRect(117, 64, 6, 6);
+  for (const [bx, by] of [[110, 96], [126, 98], [100, 114], [120, 112], [136, 116]]) {
+    g.fillRect(bx, by, 4, 4);
+  }
+  // Snowflakes
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 18; i++) {
+    g.fillRect((i * 37 + label.length * 13) % 232 + 4, (i * 23) % 108 + 6, 2, 2);
+  }
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+function buildMockBoardPosts() {
+  return [
+    {
+      user_id: 'mock-merry',
+      nickname: 'Merry',
+      photo_url: makeMockCardUrl('#10174f', '#243c7a', '#ffd35a', 'Merry'),
+      width: 240,
+      height: 180,
+      taken_date: '2026-12-01',
+    },
+    {
+      user_id: 'mock-snowy',
+      nickname: 'Snowy',
+      photo_url: makeMockCardUrl('#112859', '#386e78', '#8ef2ff', 'Snowy'),
+      width: 240,
+      height: 180,
+      taken_date: '2026-12-02',
+    },
+    {
+      user_id: 'mock-winter',
+      nickname: 'Winter',
+      photo_url: makeMockCardUrl('#22144a', '#4c327a', '#f6a5c0', 'Winter'),
+      width: 240,
+      height: 180,
+      taken_date: '2026-12-02',
+    },
+  ];
+}
+
+export async function compressBoardPhoto(dataUrl, { maxDim = 960, maxBytes = 120 * 1024 } = {}) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not decode photo'));
+    el.src = dataUrl;
+  });
+  const srcW = img.naturalWidth || 640;
+  const srcH = img.naturalHeight || 480;
+  const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+  const width = Math.max(64, Math.round(srcW * scale));
+  const height = Math.max(64, Math.round(srcH * scale));
+
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const g = c.getContext('2d', { alpha: false });
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, width, height);
+
+  const toBlob = (q) => new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', q));
+  let blob = await toBlob(0.85);
+  for (const q of [0.72, 0.6, 0.48]) {
+    if (!blob || blob.size <= maxBytes) break;
+    blob = await toBlob(q);
+  }
+  const outUrl = c.toDataURL('image/jpeg', 0.82);
+  return { blob, dataUrl: outUrl, width, height };
+}
+
 export function createCommunityService({ storage, defaultLook, configOverride = null, mock = false } = {}) {
   const configured = isBackendConfigured(configOverride);
   const cfg = resolveBackendConfig(configOverride);
@@ -121,7 +214,11 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let heartbeatTimer = null;
   let started = false;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
-  let mockBoard = [];
+  let mockBoard = null;
+  const ensureMockBoard = () => {
+    if (!mockBoard) mockBoard = buildMockBoardPosts();
+    return mockBoard;
+  };
   const listeners = new Set();
 
   function emit() {
@@ -269,7 +366,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
 
   async function fetchBoardPosts({ limit = 24 } = {}) {
     if (mode === 'mock') {
-      return mockBoard.slice(0, limit).map(normalizeBoardRow);
+      return ensureMockBoard().slice(0, limit).map(normalizeBoardRow);
     }
     if (mode !== 'supabase' || !client) return [];
     const rows = await client.rest(
@@ -290,7 +387,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         height,
         taken_date: takenDate || todayIso(),
       };
-      mockBoard = [row, ...mockBoard.filter((r) => r.user_id !== 'mock-self')];
+      mockBoard = [row, ...ensureMockBoard().filter((r) => r.user_id !== 'mock-self')];
       return { ok: true, post: normalizeBoardRow(row) };
     }
     if (mode !== 'supabase' || !client) return { ok: false, reason: 'offline' };
@@ -324,7 +421,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
 
   async function removeBoardPhoto() {
     if (mode === 'mock') {
-      mockBoard = mockBoard.filter((r) => r.user_id !== 'mock-self');
+      mockBoard = ensureMockBoard().filter((r) => r.user_id !== 'mock-self');
       return true;
     }
     if (mode !== 'supabase' || !client || !client.userId) return false;

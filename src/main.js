@@ -63,7 +63,7 @@ function start() {
   if (storage.onboarded) scene.player.setLook(storage.look);
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
-  const events = createEventManager({ enabled: ['aurora', 'meteor'] });
+  const events = createEventManager({ enabled: ['aurora', 'meteor', 'santa', 'snowstorm'] });
   const effects = {
     sky: createSky(calm),
     lights: createLights(scene, calm),
@@ -371,14 +371,15 @@ function start() {
     if (showBanner && eventBanner.textContent !== eventState.banner) {
       eventBanner.textContent = eventState.banner;
     }
+    const storm = eventState.id === 'snowstorm' ? eventState.strength : 0;
     if (!calm) {
-      scene.actors.update(dt);
+      scene.actors.update(dt, eventState);
       scene.pip.update(dt, { talking: !!guide.line });
       walker.update(dt, { paused: windowOpen() || photoMode.isActive });
     }
     effects.particles.update(dt);
     effects.eventsFx.update(dt, eventState);
-    effects.snow.update(dt);
+    effects.snow.update(dt, storm);
     renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
     cost += performance.now() - begin;
     frames += 1;

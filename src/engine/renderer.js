@@ -59,21 +59,23 @@ export class Renderer {
     this.skipped = !moved && w * h > CONFIG.largeViewPixels && !this.skipped;
     if (this.skipped) return;
 
+    const storm = eventState && eventState.id === 'snowstorm' ? eventState.strength : 0;
     this.fx.clearRect(0, 0, w, h);
     effects.lights.drawLive(this.fx, left, top, w, h, time);
     if (!clean) effects.badges.draw(this.fx, left, top, time);
     this.drawActors(scene, left, top, w, h, clean);
     if (!clean && effects.visitMark) effects.visitMark.draw(this.fx, left, top);
     effects.particles.draw(this.fx, left, top, w, h);
-    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState);
+    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState, { scene, clean });
     // On dense screens a 1px flake at scale 1 is too small to see.
-    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
+    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1, storm);
   }
 
   // Captures the current viewport at art resolution without UI markers (badges,
   // gold ring, visit mark, or Pip's speech icon).
   capture(scene, effects, time, { eventState = null } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
+    const storm = eventState && eventState.id === 'snowstorm' ? eventState.strength : 0;
     const out = document.createElement('canvas');
     out.width = w;
     out.height = h;
@@ -96,8 +98,8 @@ export class Renderer {
     effects.lights.drawLive(this.fx, left, top, w, h, time);
     this.drawActors(scene, left, top, w, h, true);
     effects.particles.draw(this.fx, left, top, w, h);
-    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState);
-    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1);
+    if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState, { scene, clean: true });
+    effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1, storm);
     g.drawImage(this.canvases[2], 0, 0);
     return out;
   }

@@ -304,3 +304,175 @@ export function makeCustomSnowman(parts = {}) {
   outline(s.canvas);
   return makeArt(s, cx, 83);
 }
+
+const snowmanIconCache = new Map();
+
+function scale2xSnowIcon(smallCanvas, size = 40) {
+  const out = createSurface(size, size);
+  out.ctx.imageSmoothingEnabled = false;
+  out.ctx.drawImage(smallCanvas, 0, 0, size, size);
+  return out.canvas;
+}
+
+function drawSnowNoneIcon(s) {
+  s.ellipse(20, 20, 10, 10, '#2a336b');
+  s.ellipse(20, 20, 7, 7, '#141958');
+  s.line(12, 28, 28, 12, '#d23f4c', 3);
+  s.line(12, 27, 27, 12, '#f36a68', 1);
+}
+
+export function paintSnowmanOptionIcon(catId, optId) {
+  const key = `${catId}:${optId}`;
+  if (snowmanIconCache.has(key)) return snowmanIconCache.get(key);
+
+  let canvas;
+  if (catId === 'body') {
+    const s = createSurface(40, 40);
+    const frost = optId === 'frost';
+    const shadeCol = frost ? '#70b8ff' : PAL.snowShade;
+    const midCol = frost ? '#c8f0ff' : '#e9e0fb';
+    const miniBall = (y, rx, ry) => {
+      s.ellipse(20, y, rx, ry, shadeCol);
+      s.ellipse(19, y - 1, rx - 1, ry - 1, midCol);
+      s.ellipse(17, y - 2, rx * 0.45, ry * 0.4, PAL.white);
+    };
+    if (optId === 'chubby') {
+      miniBall(28, 12, 10);
+      miniBall(15, 8, 7);
+      s.px(17, 13, PAL.outline);
+      s.px(22, 13, PAL.outline);
+      s.rect(18, 15, 3, 2, PAL.warmLow);
+    } else if (optId === 'tall') {
+      miniBall(32, 7.5, 6);
+      miniBall(22, 6, 5);
+      miniBall(12, 5, 4.5);
+      s.px(18, 10, PAL.outline);
+      s.px(21, 10, PAL.outline);
+      s.rect(19, 12, 2, 1, PAL.warmLow);
+    } else {
+      miniBall(31, 9, 7);
+      miniBall(21, 7, 5.5);
+      miniBall(12, 5.5, 5);
+      s.px(18, 10, PAL.outline);
+      s.px(21, 10, PAL.outline);
+      s.rect(18, 12, 3, 1, frost ? '#70b8ff' : PAL.warmLow);
+      if (frost) {
+        s.px(26, 28, PAL.white);
+        s.px(13, 18, '#8ef2ff');
+      }
+    }
+    outline(s.canvas);
+    canvas = s.canvas;
+  } else if (catId === 'hat') {
+    const s = createSurface(40, 40);
+    if (optId === 'none') {
+      drawSnowNoneIcon(s);
+    } else {
+      if (optId === 'earmuffs') {
+        s.ellipse(20, 26, 11, 10, '#e9e0fb');
+        s.ellipse(17, 23, 5, 4, PAL.white);
+        drawHat(s, 20, 17, optId, createRng(991225));
+      } else {
+        drawHat(s, optId === 'santa' ? 17 : 20, optId === 'santa' ? 28 : 27, optId, createRng(991225));
+      }
+      outline(s.canvas);
+    }
+    canvas = s.canvas;
+  } else if (catId === 'scarf') {
+    const s = createSurface(40, 40);
+    if (optId === 'none') {
+      drawSnowNoneIcon(s);
+    } else {
+      drawScarf(s, optId === 'bowtie' ? 20 : 18, optId === 'bowtie' ? 20 : 14, optId);
+      outline(s.canvas);
+    }
+    canvas = s.canvas;
+  } else if (catId === 'nose') {
+    const sm = createSurface(20, 20);
+    sm.ellipse(11, 10, 7, 6.5, '#e9e0fb');
+    sm.ellipse(9, 8, 4, 3.5, PAL.white);
+    sm.rect(8, 6, 2, 2, PAL.outline);
+    sm.rect(13, 6, 2, 2, PAL.outline);
+    if (optId === 'berry') {
+      sm.ellipse(11, 11, 2.5, 2.5, PAL.red);
+      sm.px(10, 10, PAL.white);
+    } else if (optId === 'button') {
+      sm.rect(9, 10, 3, 3, PAL.outline);
+      sm.px(10, 10, '#6a5c8a');
+    } else if (optId === 'ice') {
+      sm.poly([[11, 9], [3, 11], [11, 13]], '#70b8ff');
+      sm.line(10, 10, 5, 11, '#e4fbff');
+    } else {
+      sm.poly([[11, 9], [3, 11], [11, 13]], PAL.warmLow);
+      sm.line(10, 10, 5, 11, PAL.warmHi);
+    }
+    outline(sm.canvas);
+    canvas = scale2xSnowIcon(sm.canvas);
+  } else if (catId === 'face') {
+    const s = createSurface(40, 40);
+    s.ellipse(20, 20, 13, 12, PAL.snowShade);
+    s.ellipse(19, 19, 11, 10, '#e9e0fb');
+    s.ellipse(16, 15, 6, 4.5, PAL.white);
+    drawFace(s, 20, 20, optId, 'carrot');
+    outline(s.canvas);
+    canvas = s.canvas;
+  } else if (catId === 'arms') {
+    const s = createSurface(40, 40);
+    if (optId === 'sticks' || optId === 'wave') {
+      s.ellipse(20, 24, 8, 8, '#e9e0fb');
+      s.ellipse(18, 22, 4, 4, PAL.white);
+      if (optId === 'wave') {
+        s.line(13, 22, 6, 12, PAL.woodDeep, 2);
+        s.line(27, 22, 34, 12, PAL.woodDeep, 2);
+        s.rect(8, 7, 3, 1, PAL.gold);
+        s.rect(9, 6, 1, 3, PAL.gold);
+        s.rect(29, 7, 3, 1, PAL.gold);
+        s.rect(30, 6, 1, 3, PAL.gold);
+      } else {
+        s.line(13, 23, 5, 17, PAL.woodDeep, 2);
+        s.line(7, 19, 6, 13, PAL.woodDeep, 2);
+        s.line(27, 23, 35, 17, PAL.woodDeep, 2);
+        s.line(33, 19, 34, 13, PAL.woodDeep, 2);
+      }
+    } else if (optId === 'broom') {
+      s.rect(19, 5, 2, 18, PAL.wood);
+      s.poly([[13, 23], [27, 23], [30, 35], [10, 35]], PAL.goldDark);
+      s.rect(13, 23, 14, 3, PAL.red);
+    } else if (optId === 'lantern') {
+      s.rect(18, 6, 4, 3, PAL.iron);
+      s.rect(14, 9, 12, 3, PAL.iron);
+      s.rect(14, 12, 12, 16, PAL.warm);
+      s.rect(16, 14, 5, 11, PAL.warmHi);
+      s.rect(13, 28, 14, 3, PAL.iron);
+      s.rect(18, 31, 4, 2, PAL.iron);
+    } else if (optId === 'gift') {
+      s.rect(10, 14, 20, 18, PAL.red);
+      s.rect(18, 14, 4, 18, PAL.gold);
+      s.rect(10, 21, 20, 4, PAL.gold);
+      s.ellipse(15, 11, 4, 2.5, PAL.gold);
+      s.ellipse(25, 11, 4, 2.5, PAL.gold);
+      s.rect(18, 11, 4, 3, PAL.warmHi);
+    } else if (optId === 'candy') {
+      s.rect(13, 7, 11, 4, PAL.white);
+      s.rect(11, 9, 4, 6, PAL.red);
+      s.rect(22, 9, 4, 25, PAL.white);
+      for (const y of [13, 21, 29]) s.rect(22, y, 4, 4, PAL.red);
+    }
+    outline(s.canvas);
+    canvas = s.canvas;
+  } else {
+    const sm = createSurface(20, 20);
+    sm.ellipse(10, 10, 8.5, 8.5, '#e9e0fb');
+    sm.ellipse(8, 8, 4.5, 4, PAL.white);
+    if (optId === 'buttons') {
+      for (const y of [4, 9, 14]) sm.rect(9, y, 2, 2, PAL.outline);
+    } else {
+      drawProp(sm, 10, 8, optId);
+    }
+    outline(sm.canvas);
+    canvas = scale2xSnowIcon(sm.canvas);
+  }
+
+  snowmanIconCache.set(key, canvas);
+  return canvas;
+}

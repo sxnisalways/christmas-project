@@ -351,3 +351,106 @@ export function makeGiantTree(rng, config = {}) {
   const baseCanvas = makeGiantTreeBase(rng);
   return { ...decorateGiantTree(baseCanvas, config), baseCanvas };
 }
+
+const treeIconCache = new Map();
+
+function scale2xIcon(smallCanvas, size = 40) {
+  const out = createSurface(size, size);
+  out.ctx.imageSmoothingEnabled = false;
+  out.ctx.drawImage(smallCanvas, 0, 0, size, size);
+  return out.canvas;
+}
+
+function drawTreeNoneIcon(s) {
+  s.ellipse(20, 20, 10, 10, '#2a336b');
+  s.ellipse(20, 20, 7, 7, '#141958');
+  s.line(12, 28, 28, 12, '#d23f4c', 3);
+  s.line(12, 27, 27, 12, '#f36a68', 1);
+}
+
+export function paintTreeOptionIcon(catId, optId) {
+  const key = `${catId}:${optId}`;
+  if (treeIconCache.has(key)) return treeIconCache.get(key);
+
+  let canvas;
+  if (catId === 'topper') {
+    const s = createSurface(40, 40);
+    s.poly([[20, 25], [8, 39], [32, 39]], PAL.leafDark);
+    s.poly([[20, 27], [10, 39], [30, 39]], PAL.leaf);
+    s.poly([[20, 27], [15, 34], [25, 34]], PAL.snow);
+    drawTopper(s, optId === 'santa-hat' ? 18 : 20, optId === 'santa-hat' ? 20 : 19, optId);
+    canvas = s.canvas;
+  } else if (catId === 'lights') {
+    const s = createSurface(40, 40);
+    const scheme = LIGHT_SCHEMES[optId] || LIGHT_SCHEMES.warm;
+    s.poly([[3, 27], [14, 18], [26, 20], [37, 26], [37, 37], [3, 37]], PAL.leafDark);
+    s.poly([[5, 29], [16, 21], [27, 23], [35, 29], [35, 35], [5, 35]], PAL.leaf);
+    s.line(4, 16, 20, 22, scheme.cord, 2);
+    s.line(20, 22, 36, 15, scheme.cord, 2);
+    const spots = [[6, 17], [13, 20], [20, 22], [27, 19], [34, 16]];
+    spots.forEach(([bx, by], i) => {
+      const c = scheme.colors[i % scheme.colors.length];
+      s.ellipse(bx, by, 5, 5, 'rgba(255,255,255,0.16)');
+      s.rect(bx - 2, by - 1, 5, 4, scheme.ring);
+      s.rect(bx - 1, by - 2, 3, 6, scheme.ring);
+      s.rect(bx - 1, by - 1, 3, 4, c);
+      s.px(bx - 1, by - 1, PAL.white);
+    });
+    canvas = s.canvas;
+  } else if (catId === 'baubles') {
+    const s = createSurface(40, 40);
+    const colors = BAUBLE_SCHEMES[optId] || BAUBLE_SCHEMES.classic;
+    [[11, 25, 0], [29, 26, 1], [20, 14, 2]].forEach(([bx, by, ci]) => {
+      s.line(bx, 2, bx, by - 7, PAL.gold);
+      s.rect(bx - 2, by - 7, 4, 2, PAL.gold);
+      s.ellipse(bx, by, 6, 6, PAL.woodDeep);
+      s.ellipse(bx, by, 5, 5, colors[ci % colors.length]);
+      s.rect(bx - 3, by - 3, 2, 2, PAL.white);
+    });
+    canvas = s.canvas;
+  } else if (catId === 'bows') {
+    if (optId === 'none') {
+      const s = createSurface(40, 40);
+      drawTreeNoneIcon(s);
+      canvas = s.canvas;
+    } else {
+      const sm = createSurface(20, 20);
+      drawBow(sm, 10, 8, optId);
+      outline(sm.canvas, [18, 12, 36]);
+      canvas = scale2xIcon(sm.canvas);
+    }
+  } else {
+    const sm = createSurface(20, 20);
+    if (optId === 'classic') {
+      sm.rect(9, 15, 2, 2, PAL.trunk);
+      sm.poly([[10, 3], [4, 15], [16, 15]], PAL.leaf);
+      sm.poly([[10, 3], [6, 9], [14, 9]], PAL.leafHi);
+      sm.px(10, 3, PAL.snow);
+      sm.px(8, 11, PAL.gold);
+      sm.px(12, 13, PAL.gold);
+    } else if (optId === 'bells') {
+      drawBell(sm, 10, 10);
+    } else if (optId === 'candy') {
+      drawCandyCane(sm, 10, 9);
+    } else if (optId === 'cookies') {
+      drawCookie(sm, 10, 9);
+    } else if (optId === 'stockings') {
+      drawStocking(sm, 9, 10);
+    } else if (optId === 'gifts') {
+      drawGiftOrnament(sm, 6, 12, 0);
+      drawGiftOrnament(sm, 13, 8, 1);
+    } else if (optId === 'stars') {
+      drawJewelStar(sm, 7, 8, 0);
+      drawJewelStar(sm, 13, 13, 1);
+    } else if (optId === 'festive') {
+      drawBell(sm, 6, 12);
+      drawCandyCane(sm, 14, 10);
+      drawSnowflakeOrnament(sm, 10, 5);
+    }
+    outline(sm.canvas, [18, 12, 36]);
+    canvas = scale2xIcon(sm.canvas);
+  }
+
+  treeIconCache.set(key, canvas);
+  return canvas;
+}

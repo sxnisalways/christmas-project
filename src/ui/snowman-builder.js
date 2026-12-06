@@ -3,7 +3,7 @@
 import { createModal } from './modal.js';
 import { createSurface, createRng } from '../art/painter.js';
 import { PAL } from '../art/palette.js';
-import { makeCustomSnowman } from '../art/snowman.js';
+import { makeCustomSnowman, paintSnowmanOptionIcon } from '../art/snowman.js';
 import {
   DEFAULT_SNOWMAN_NAME,
   DEFAULT_SNOWMAN_PARTS,
@@ -101,18 +101,18 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
       btn.dataset.optionId = opt.id;
       btn.setAttribute('aria-pressed', String(draft.parts[cat.id] === opt.id));
 
-      const swatches = document.createElement('span');
-      swatches.className = 'deco-swatches';
-      swatches.setAttribute('aria-hidden', 'true');
-      for (const color of opt.swatches) {
-        const dot = document.createElement('span');
-        dot.style.background = color;
-        swatches.append(dot);
-      }
+      const icon = document.createElement('canvas');
+      icon.className = 'deco-icon';
+      icon.width = 40;
+      icon.height = 40;
+      icon.setAttribute('aria-hidden', 'true');
+      const ictx = icon.getContext('2d');
+      ictx.imageSmoothingEnabled = false;
+      ictx.drawImage(paintSnowmanOptionIcon(cat.id, opt.id), 0, 0);
       const label = document.createElement('span');
       label.className = 'deco-label';
       label.textContent = opt.label;
-      btn.append(swatches, label);
+      btn.append(icon, label);
 
       btn.addEventListener('click', () => {
         draft = { ...draft, parts: { ...draft.parts, [cat.id]: opt.id } };

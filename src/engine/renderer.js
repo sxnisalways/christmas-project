@@ -72,7 +72,7 @@ export class Renderer {
   }
 
   // Captures the current viewport at art resolution without UI markers (badges,
-  // gold ring, visit mark, or Pip's speech icon).
+  // visit mark, or Pip's speech icon); character aura rings stay visible.
   capture(scene, effects, time, { eventState = null } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const storm = eventState && eventState.id === 'snowstorm' ? eventState.strength : 0;
@@ -149,7 +149,7 @@ export class Renderer {
     g.fillRect(pad + 7, pad + size.ay - 1, 14, 3);
     g.fillRect(pad + 9, pad + size.ay - 2, 10, 5);
     // Under the sprite, and erased with it where something nearer is in front.
-    if (a.ring && !clean) paintRing(g, pad + size.ax, pad + size.ay, a.ring === 'visitor' ? 'visitor' : 'player');
+    if (a.ring) paintRing(g, pad + size.ax, pad + size.ay, a.ring === 'visitor' ? 'visitor' : 'player');
     g.save();
     if (a.flip) {
       g.translate(sw, 0);

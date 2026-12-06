@@ -4,6 +4,7 @@
 //   - 'offline':  default when unconfigured (0 network requests, 0 console errors)
 //   - 'mock':     local test mode (?mock=1 or enableMock()) for verifying Visitors & Board
 import { formatThaiDate, sanitizeBio, sanitizeLook, sanitizeName, todayIso } from '../world/storage.js';
+import { sanitizeBoardCaption } from '../world/photos.js';
 import { isBackendConfigured, resolveBackendConfig } from './config.js';
 import { createSupabaseClient } from './supabase-client.js';
 
@@ -126,6 +127,7 @@ function normalizeBoardRow(row) {
     height: Number(row.height) || 480,
     date: taken,
     dateText: formatThaiDate(taken),
+    caption: sanitizeBoardCaption(row.caption),
   };
 }
 
@@ -172,6 +174,7 @@ function buildMockBoardPosts() {
       width: 240,
       height: 180,
       taken_date: '2026-12-01',
+      caption: 'สุขสันต์วันคริสต์มาสนะทุกคน! 🎄',
     },
     {
       user_id: 'mock-snowy',
@@ -180,6 +183,7 @@ function buildMockBoardPosts() {
       width: 240,
       height: 180,
       taken_date: '2026-12-02',
+      caption: 'ปั้นตุ๊กตาหิมะเสร็จแล้ว ⛄',
     },
     {
       user_id: 'mock-winter',
@@ -188,6 +192,7 @@ function buildMockBoardPosts() {
       width: 240,
       height: 180,
       taken_date: '2026-12-02',
+      caption: '',
     },
   ];
 }
@@ -231,6 +236,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let status = mode === 'mock' ? 'mock' : (configured ? 'connecting' : 'offline');
   let heartbeatTimer = null;
   let started = false;
+  let boardSupportsCaption = true;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
   let mockBoard = null;
   const ensureMockBoard = () => {
@@ -408,15 +414,33 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       return ensureMockBoard().slice(0, limit).map(normalizeBoardRow);
     }
     if (mode !== 'supabase' || !client) return [];
-    const rows = await client.rest(
-      `memory_board_posts?select=user_id,nickname,photo_url,width,height,taken_date,updated_at`
-      + `&order=updated_at.desc&limit=${limit}`,
-      { auth: false },
-    );
+    const colsWithCap = 'user_id,nickname,photo_url,width,height,taken_date,caption,updated_at';
+    const colsNoCap = 'user_id,nickname,photo_url,width,height,taken_date,updated_at';
+    let rows;
+    if (boardSupportsCaption) {
+      try {
+        rows = await client.rest(
+          `memory_board_posts?select=${colsWithCap}&order=updated_at.desc&limit=${limit}`,
+          { auth: false },
+        );
+      } catch {
+        boardSupportsCaption = false;
+        rows = await client.rest(
+          `memory_board_posts?select=${colsNoCap}&order=updated_at.desc&limit=${limit}`,
+          { auth: false },
+        );
+      }
+    } else {
+      rows = await client.rest(
+        `memory_board_posts?select=${colsNoCap}&order=updated_at.desc&limit=${limit}`,
+        { auth: false },
+      );
+    }
     return Array.isArray(rows) ? rows.map(normalizeBoardRow) : [];
   }
 
-  async function publishBoardPhoto({ blob, dataUrl, width, height, takenDate }) {
+  async function publishBoardPhoto({ blob, dataUrl, width, height, takenDate, caption = '' }) {
+    const cleanCaption = sanitizeBoardCaption(caption);
     if (mode === 'mock') {
       const row = {
         user_id: 'mock-self',
@@ -425,6 +449,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         width,
         height,
         taken_date: takenDate || todayIso(),
+        caption: cleanCaption,
       };
       mockBoard = [row, ...ensureMockBoard().filter((r) => r.user_id !== 'mock-self')];
       return { ok: true, post: normalizeBoardRow(row) };
@@ -435,7 +460,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     const objectPath = `${uid}/board.jpg`;
     const publicUrl = await client.uploadStorage('board-photos', objectPath, blob, 'image/jpeg');
     const cacheBusted = `${publicUrl}?t=${Date.now()}`;
-    const payload = {
+    const basePayload = {
       user_id: uid,
       nickname: storage.name,
       photo_path: objectPath,
@@ -445,17 +470,34 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       taken_date: takenDate || todayIso(),
       updated_at: new Date().toISOString(),
     };
-    await client.rest('memory_board_posts?on_conflict=user_id', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: payload,
-    });
+    if (boardSupportsCaption) {
+      try {
+        await client.rest('memory_board_posts?on_conflict=user_id', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: { ...basePayload, caption: cleanCaption },
+        });
+      } catch {
+        boardSupportsCaption = false;
+        await client.rest('memory_board_posts?on_conflict=user_id', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: basePayload,
+        });
+      }
+    } else {
+      await client.rest('memory_board_posts?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: basePayload,
+      });
+    }
     await client.rest(`players?user_id=eq.${encodeURIComponent(uid)}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=minimal' },
       body: { featured_photo_url: cacheBusted, updated_at: new Date().toISOString() },
     });
-    return { ok: true, post: normalizeBoardRow(payload) };
+    return { ok: true, post: normalizeBoardRow({ ...basePayload, caption: cleanCaption }) };
   }
 
   async function removeBoardPhoto() {

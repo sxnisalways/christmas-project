@@ -5,9 +5,19 @@ import { formatThaiDate, todayIso } from './storage.js';
 
 export const MAX_PHOTOS = 6;
 export const MAX_BOARD_PHOTOS = 1;
+export const MAX_BOARD_CAPTION = 40;
 export const PHOTOS_INDEX_KEY = 'cw.v1.photos';
 export const PHOTO_KEY_PREFIX = 'cw.v1.photo.';
 const SCHEMA_VERSION = 1;
+
+export function clampBoardCaption(raw) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\r\n\t]+/g, ' ')).slice(0, MAX_BOARD_CAPTION).join('');
+}
+
+export function sanitizeBoardCaption(raw) {
+  return clampBoardCaption(raw).trim();
+}
 
 function makeId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -49,6 +59,7 @@ export function createPhotoStorage(store = null) {
 
   let ids = [];
   let boardIds = [];
+  const boardCaptions = new Map();
   const cache = new Map();
 
   // Load index and existing photos without deleting anything on read errors.
@@ -68,16 +79,23 @@ export function createPhotoStorage(store = null) {
       if (Array.isArray(index.board)) {
         boardIds = index.board.filter((id) => typeof id === 'string' && seen.has(id)).slice(0, MAX_BOARD_PHOTOS);
       }
+      if (index.captions && typeof index.captions === 'object') {
+        for (const id of boardIds) {
+          const text = sanitizeBoardCaption(index.captions[id]);
+          if (text) boardCaptions.set(id, text);
+        }
+      }
     }
   }
 
-  function saveIndex(nextIds, nextBoard) {
+  function saveIndex(nextIds, nextBoard, nextCaptions = boardCaptions) {
     if (!backend) return false;
     try {
       backend.setItem(PHOTOS_INDEX_KEY, JSON.stringify({
         v: SCHEMA_VERSION,
         ids: nextIds,
         board: nextBoard,
+        captions: Object.fromEntries(nextCaptions),
       }));
       return true;
     } catch {
@@ -89,6 +107,7 @@ export function createPhotoStorage(store = null) {
     return {
       ...item,
       dateText: formatThaiDate(item.date) || item.date,
+      caption: boardCaptions.get(item.id) || '',
     };
   }
 
@@ -113,24 +132,36 @@ export function createPhotoStorage(store = null) {
     get boardCount() {
       return boardIds.length;
     },
+    getBoardCaption(id) {
+      return boardCaptions.get(id) || '';
+    },
     boardList() {
       return boardIds.map((id) => formatRecord(cache.get(id))).filter(Boolean);
     },
     isOnBoard(id) {
       return boardIds.includes(id);
     },
-    addToBoard(id) {
+    addToBoard(id, caption = '') {
       if (!cache.has(id) || boardIds.includes(id) || boardIds.length >= MAX_BOARD_PHOTOS) return false;
       const nextBoard = [...boardIds, id];
-      if (backend && !saveIndex(ids, nextBoard)) return false;
+      const nextCaptions = new Map(boardCaptions);
+      const clean = sanitizeBoardCaption(caption);
+      if (clean) nextCaptions.set(id, clean);
+      else nextCaptions.delete(id);
+      if (backend && !saveIndex(ids, nextBoard, nextCaptions)) return false;
       boardIds = nextBoard;
+      boardCaptions.clear();
+      for (const [k, v] of nextCaptions) boardCaptions.set(k, v);
       return true;
     },
     removeFromBoard(id) {
       if (!boardIds.includes(id)) return false;
       const nextBoard = boardIds.filter((x) => x !== id);
-      if (backend) saveIndex(ids, nextBoard);
+      const nextCaptions = new Map(boardCaptions);
+      nextCaptions.delete(id);
+      if (backend) saveIndex(ids, nextBoard, nextCaptions);
       boardIds = nextBoard;
+      boardCaptions.delete(id);
       return true;
     },
     // Returns { ok: true, photo } or { ok: false, reason: 'full' | 'quota' | 'unavailable' }.
@@ -171,12 +202,15 @@ export function createPhotoStorage(store = null) {
       if (!cache.has(id)) return false;
       const nextIds = ids.filter((x) => x !== id);
       const nextBoard = boardIds.filter((x) => x !== id);
+      const nextCaptions = new Map(boardCaptions);
+      nextCaptions.delete(id);
       if (backend) {
         try { backend.removeItem(PHOTO_KEY_PREFIX + id); } catch { /* ignore */ }
-        saveIndex(nextIds, nextBoard);
+        saveIndex(nextIds, nextBoard, nextCaptions);
       }
       ids = nextIds;
       boardIds = nextBoard;
+      boardCaptions.delete(id);
       cache.delete(id);
       return true;
     },

@@ -29,6 +29,7 @@ create table if not exists public.memory_board_posts (
   width smallint not null check (width between 64 and 1600),
   height smallint not null check (height between 64 and 1600),
   taken_date date not null default current_date,
+  caption text not null default '' check (char_length(caption) <= 40),
   updated_at timestamptz not null default now()
 );
 

@@ -1135,6 +1135,53 @@ html, body {
   background: rgba(36, 22, 57, 0.88);
   border: 2px solid #ffd35a;
 }
+.board-card .mcard-msg {
+  width: 100%;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(141, 79, 56, 0.35);
+  font: 600 11.5px/1.3 system-ui, -apple-system, sans-serif;
+  color: #4b2d54;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mcard-viewer-msg {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(141, 79, 56, 0.35);
+  font: 600 13.5px/1.4 system-ui, -apple-system, sans-serif;
+  text-align: center;
+  color: #4b2d54;
+  word-break: break-word;
+}
+.picker-caption-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.picker-caption-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.picker-caption-label {
+  font: 700 13px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+}
+.picker-caption-count {
+  font: 700 12px/1.2 ui-monospace, Menlo, monospace;
+  color: #703a4c;
+}
+.picker-caption-input {
+  margin-top: 0;
+  padding: 7px 10px;
+  font-weight: 600;
+  text-align: left;
+}
 
 @media (orientation: portrait) and (max-width: 600px) {
   .memory-window header { padding: 0 56px; }

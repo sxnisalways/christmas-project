@@ -16,6 +16,7 @@ export function createGallery({
   const viewerImg = viewerRoot.querySelector('.mcard-photo img');
   const viewerName = viewerRoot.querySelector('.mcard-name');
   const viewerDate = viewerRoot.querySelector('.mcard-date');
+  const viewerMsg = viewerRoot.querySelector('.mcard-viewer-msg');
   const viewerBackBtn = viewerRoot.querySelector('[data-viewer-back]');
   const viewerSaveBtn = viewerRoot.querySelector('[data-viewer-save]');
   const viewerDeleteBtn = viewerRoot.querySelector('[data-viewer-delete]');
@@ -102,6 +103,11 @@ export function createGallery({
     viewerImg.style.aspectRatio = `${item.width} / ${item.height}`;
     viewerName.textContent = item.name;
     viewerDate.textContent = item.dateText;
+    if (viewerMsg) {
+      const text = item.caption || '';
+      viewerMsg.textContent = text;
+      viewerMsg.hidden = !text;
+    }
     if (viewerSaveBtn) {
       viewerSaveBtn.hidden = false;
       viewerSaveBtn.disabled = false;
@@ -119,6 +125,11 @@ export function createGallery({
     viewerImg.style.aspectRatio = `${post.width || 4} / ${post.height || 3}`;
     viewerName.textContent = post.name || '';
     viewerDate.textContent = post.dateText || '';
+    if (viewerMsg) {
+      const text = post.caption || '';
+      viewerMsg.textContent = text;
+      viewerMsg.hidden = !text;
+    }
     if (viewerSaveBtn) viewerSaveBtn.hidden = true;
     if (viewerDeleteBtn) viewerDeleteBtn.hidden = true;
     viewerRoot.hidden = false;

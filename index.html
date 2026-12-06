@@ -237,6 +237,13 @@
         <header class="gallery-head">
           <h2 id="picker-title">เลือกรูปขึ้นบอร์ด</h2>
         </header>
+        <div class="picker-caption-box">
+          <div class="picker-caption-head">
+            <label class="picker-caption-label" for="board-caption-input">ข้อความใต้รูป (ไม่บังคับ)</label>
+            <span class="picker-caption-count" aria-live="polite">0/40</span>
+          </div>
+          <input id="board-caption-input" type="text" class="name-input picker-caption-input" maxlength="40" placeholder="เช่น สุขสันต์วันคริสต์มาส!" autocomplete="off">
+        </div>
         <div class="gallery-grid picker-grid"></div>
         <p class="gallery-note picker-note">แตะรูปที่ต้องการเพิ่ม</p>
       </div>
@@ -314,6 +321,7 @@
             <strong class="mcard-name"></strong>
             <span class="mcard-date"></span>
           </div>
+          <p class="mcard-viewer-msg" hidden></p>
         </div>
       </div>
       <div class="photo-stage-actions">

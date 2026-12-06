@@ -120,12 +120,25 @@ export function createTreeDecorator(root, scene, {
   }
 
   const modal = createModal(root, { scroller: gridEl });
+  const randomBtn = root.querySelector('[data-tree-random]');
 
   resetBtn.addEventListener('click', () => {
     draft = { ...DEFAULT_TREE };
     rebuildPreview();
     renderOptions();
   });
+
+  if (randomBtn) {
+    randomBtn.addEventListener('click', () => {
+      const next = {};
+      for (const cat of TREE_CATEGORIES) {
+        next[cat.id] = cat.options[Math.floor(Math.random() * cat.options.length)].id;
+      }
+      draft = next;
+      rebuildPreview();
+      renderOptions();
+    });
+  }
 
   saveBtn.addEventListener('click', () => {
     const finalConfig = { ...draft };

@@ -140,7 +140,6 @@ function start() {
     defaultLook: scene.player.look,
     mock: mockCommunity,
   });
-  community.start();
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
   const events = createEventManager({ enabled: ['aurora', 'meteor', 'santa', 'snowstorm'] });
@@ -206,13 +205,28 @@ function start() {
   const pickerCloseCanvas = document.querySelector('#board-picker .card-x canvas[data-icon]');
   if (pickerCloseCanvas) paintIcon(pickerCloseCanvas, 'close', 3);
 
+  let outfitDirty = false;
+  let outfitSyncTimer = null;
+  const flushOutfitSync = () => {
+    if (outfitSyncTimer) {
+      clearTimeout(outfitSyncTimer);
+      outfitSyncTimer = null;
+    }
+    if (!outfitDirty) return;
+    outfitDirty = false;
+    community.syncProfile();
+  };
+
   const bedroom = createBedroom(document.getElementById('bedroom'), scene.player, {
     calm,
     onOutfitChange(look) {
       if (!storage.setLook(look)) warnCannotSave();
-      community.syncProfile();
+      outfitDirty = true;
+      if (outfitSyncTimer) clearTimeout(outfitSyncTimer);
+      outfitSyncTimer = setTimeout(flushOutfitSync, 2000);
     },
     onClose() {
+      flushOutfitSync();
       if (awaitingFirstDress) {
         awaitingFirstDress = false;
         guide.showAfterDress();
@@ -348,7 +362,7 @@ function start() {
     visitors: scene.visitors,
     onSelectVisitor: openVisitorCard,
   });
-  visitorPanel.startSync();
+  community.start().finally(() => visitorPanel.startSync());
 
   const encounters = createEncounters({
     scene,

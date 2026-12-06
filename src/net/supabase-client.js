@@ -47,6 +47,7 @@ export function createSupabaseClient({ url, anonKey, store = null }) {
   }
 
   let session = readSession(storageBackend);
+  let inflightSession = null;
 
   function saveAuthResponse(data) {
     if (!data || !data.access_token || !data.user || !data.user.id) {
@@ -94,13 +95,19 @@ export function createSupabaseClient({ url, anonKey, store = null }) {
   async function ensureSession() {
     const now = Math.floor(Date.now() / 1000);
     if (session && session.expiresAt - now > 90) return session;
-    if (session && session.refreshToken) {
-      try {
-        const refreshed = await refreshSession();
-        if (refreshed) return refreshed;
-      } catch { /* fall through to fresh anonymous sign-in */ }
-    }
-    return signInAnonymously();
+    if (inflightSession) return inflightSession;
+    inflightSession = (async () => {
+      if (session && session.refreshToken) {
+        try {
+          const refreshed = await refreshSession();
+          if (refreshed) return refreshed;
+        } catch { /* fall through to fresh anonymous sign-in */ }
+      }
+      return signInAnonymously();
+    })().finally(() => {
+      inflightSession = null;
+    });
+    return inflightSession;
   }
 
   async function rest(path, { method = 'GET', body = null, headers = {}, auth = true, keepalive = false } = {}) {

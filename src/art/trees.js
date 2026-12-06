@@ -79,6 +79,8 @@ const BOW_PALETTES = {
   red: [PAL.red, PAL.redDark, PAL.redHi],
   gold: [PAL.gold, PAL.goldDark, PAL.warmHi],
   holly: [PAL.leafHi, PAL.leafDark, PAL.redHi],
+  ice: ['#70b8ff', '#3a70b8', '#e4fbff'],
+  pink: ['#f6a5c0', '#c85b86', '#fff8e6'],
 };
 
 function drawBow(s, x, y, style = 'red') {
@@ -129,11 +131,37 @@ function drawSnowflakeOrnament(s, x, y) {
   s.px(x, y, PAL.white);
 }
 
+function drawStocking(s, x, y) {
+  s.rect(x - 2, y - 3, 4, 2, PAL.white);
+  s.rect(x - 2, y - 1, 3, 5, PAL.red);
+  s.rect(x - 2, y + 2, 5, 2, PAL.redDark);
+  s.px(x - 1, y, PAL.redHi);
+}
+
+function drawGiftOrnament(s, x, y, idx) {
+  const box = idx % 2 ? PAL.red : '#3fae5a';
+  const ribbon = idx % 2 ? PAL.gold : PAL.redHi;
+  s.rect(x - 3, y - 2, 6, 5, box);
+  s.rect(x - 1, y - 2, 2, 5, ribbon);
+  s.rect(x - 3, y, 6, 1, ribbon);
+  s.rect(x - 2, y - 3, 4, 1, ribbon);
+}
+
+function drawJewelStar(s, x, y, idx) {
+  const tone = idx % 2 ? PAL.gold : '#8ef2ff';
+  s.rect(x - 3, y, 7, 1, tone);
+  s.rect(x, y - 3, 1, 7, tone);
+  s.rect(x - 1, y - 1, 3, 3, tone);
+  s.px(x, y, PAL.white);
+}
+
 const LIGHT_SCHEMES = {
   warm: { cord: PAL.goldDark, ring: PAL.goldDark, colors: [PAL.warmHi, PAL.warmHi, PAL.gold, '#ffb86b'] },
   rainbow: { cord: PAL.goldDark, ring: '#3a2244', colors: ['#ff6b6b', '#ffd35a', '#62f57e', '#70d6ff', '#f6a5c0'] },
   frost: { cord: '#6b8cc7', ring: '#35508a', colors: ['#ffffff', '#8ef2ff', '#c8e8ff', '#a8b8ff'] },
   rose: { cord: '#9a5070', ring: '#6e2e4a', colors: ['#ffb8d8', '#ffd35a', '#fff8e6', '#f36a68'] },
+  aurora: { cord: '#2a5a68', ring: '#1a3844', colors: ['#62f57e', '#8ef2ff', '#b9a4f0', '#a6ffd0'] },
+  'golden-snow': { cord: PAL.goldDark, ring: '#6b4a18', colors: [PAL.gold, PAL.white, PAL.warmHi, '#fff6c8'] },
 };
 
 const BAUBLE_SCHEMES = {
@@ -141,6 +169,8 @@ const BAUBLE_SCHEMES = {
   frost: ['#70b8ff', '#e8f4ff', '#8f7ad0', '#9ff5ff', '#c8d6ff'],
   candy: ['#f6a5c0', '#b9a4f0', '#ffd35a', '#ff7aa8', '#fff1b4'],
   emerald: ['#3fae5a', PAL.gold, '#d23f4c', '#62d984', PAL.warmHi],
+  'gold-royal': [PAL.gold, PAL.warmHi, PAL.red, '#f4c038', PAL.white],
+  aurora: ['#8ef2ff', '#b9a4f0', '#62f57e', '#f6a5c0', '#fff8e6'],
 };
 
 // Fixed ornament anchors well inside the 7 branch tiers (never widening the tree).
@@ -190,6 +220,23 @@ function drawTopper(s, cx, sy, topper) {
     s.rect(cx, sy - 15, 1, 31, PAL.warmHi);
     s.ellipse(cx, sy, 6, 6, PAL.gold);
     s.ellipse(cx, sy, 3, 3, PAL.white);
+  } else if (topper === 'angel') {
+    s.ellipse(cx, sy - 14, 5, 2, PAL.gold);
+    s.rect(cx - 3, sy - 15, 6, 1, PAL.warmHi);
+    s.poly([[cx, sy - 2], [cx - 15, sy - 9], [cx - 12, sy + 5]], '#e6f4ff');
+    s.poly([[cx, sy - 2], [cx + 15, sy - 9], [cx + 12, sy + 5]], '#d0e4ff');
+    s.poly([[cx, sy - 1], [cx - 12, sy - 6], [cx - 9, sy + 3]], PAL.white);
+    s.poly([[cx, sy - 1], [cx + 12, sy - 6], [cx + 9, sy + 3]], PAL.white);
+    s.poly([[cx - 4, sy - 3], [cx + 4, sy - 3], [cx + 8, sy + 13], [cx - 8, sy + 13]], PAL.gold);
+    s.rect(cx - 2, sy - 2, 4, 14, PAL.warmHi);
+    s.ellipse(cx, sy - 7, 4, 4, '#fff1b4');
+  } else if (topper === 'santa-hat') {
+    s.poly([[cx - 13, sy + 6], [cx - 2, sy - 14], [cx + 10, sy - 10], [cx + 13, sy + 6]], PAL.red);
+    s.poly([[cx + 6, sy - 12], [cx + 17, sy + 1], [cx + 11, sy + 7], [cx + 5, sy - 3]], PAL.redDark);
+    s.rect(cx - 8, sy - 6, 7, 3, PAL.redHi);
+    s.ellipse(cx, sy + 7, 15, 4, PAL.snowShade);
+    s.ellipse(cx, sy + 6, 14, 3.5, PAL.white);
+    s.ellipse(cx + 16, sy + 4, 4, 4, PAL.white);
   } else {
     s.poly(starPoints(19, 8), PAL.goldDark);
     s.poly(starPoints(17, 7), PAL.gold);
@@ -277,6 +324,9 @@ export function decorateGiantTree(baseCanvas, config = {}) {
       if (orn === 'bells') drawBell(s, px, y);
       else if (orn === 'candy') drawCandyCane(s, px, y);
       else if (orn === 'cookies') (idx % 2 ? drawSnowflakeOrnament : drawCookie)(s, px, y);
+      else if (orn === 'stockings') drawStocking(s, px, y);
+      else if (orn === 'gifts') drawGiftOrnament(s, px, y, idx);
+      else if (orn === 'stars') drawJewelStar(s, px, y, idx);
       else if (orn === 'festive') {
         const pick = idx % 3;
         if (pick === 0) drawBell(s, px, y);

@@ -136,7 +136,7 @@ export const BUSHES = [[330, 466, 9], [598, 458, 8], [892, 368, 9], [752, 366, 8
 export const PLAYER = {
   at: [780, 648],
   look: { hair: '#6b3a2e', coat: '#2fa6b8', legs: '#3a3560', style: 'short', hat: 'santa', happy: true,
-    scarf: '#ffd35a' },
+    scarf: '#ffd35a', acc: null },
 };
 
 // Pip the guide (see pip.js). Not part of PEOPLE.

@@ -181,6 +181,16 @@ export async function exportMemoryCardPng(photo) {
     }
   }
 
+  // On iOS Safari / IG / LINE WKWebView, <a download> fails silently or navigates away.
+  // Show the long-press Save Image modal directly whenever Web Share wasn't used.
+  const isIOS = typeof navigator !== 'undefined' && (
+    /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+  if (isIOS) {
+    return { method: 'fallback', dataUrl, filename };
+  }
+
   // Standard download link (Desktop browsers & Android Chrome).
   try {
     const url = URL.createObjectURL(blob);

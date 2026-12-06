@@ -150,6 +150,7 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
   });
 
   const modal = createModal(root, { scroller: gridEl });
+  const randomBtn = root.querySelector('[data-snowman-random]');
 
   resetBtn.addEventListener('click', () => {
     draft = {
@@ -161,6 +162,18 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
     syncPlaque();
     renderPanel();
   });
+
+  if (randomBtn) {
+    randomBtn.addEventListener('click', () => {
+      const parts = {};
+      for (const cat of SNOWMAN_CATEGORIES) {
+        parts[cat.id] = cat.options[Math.floor(Math.random() * cat.options.length)].id;
+      }
+      draft = { ...draft, parts };
+      draw();
+      renderPanel();
+    });
+  }
 
   saveBtn.addEventListener('click', () => {
     const finalData = {

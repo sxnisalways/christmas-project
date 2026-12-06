@@ -17,6 +17,10 @@ const BODY_SHAPES = {
     balls: [[69, 19, 15], [50, 14, 12], [33, 12, 11]],
     headY: 33, neckY: 43, chestY: 53, armY: 52, hatY: 22, armX: 13,
   },
+  frost: {
+    balls: [[67, 21, 17], [47, 16, 13], [28, 13, 12]],
+    headY: 28, neckY: 39, chestY: 49, armY: 50, hatY: 17, armX: 15, crystal: true,
+  },
 };
 
 function drawArms(s, cx, armX, armY, style) {
@@ -47,6 +51,24 @@ function drawArms(s, cx, armX, armY, style) {
     s.rect(49, armY + 8, 8, 2, PAL.iron);
     return;
   }
+  if (style === 'gift') {
+    s.line(cx - armX, armY, 7, armY - 10, PAL.woodDeep, 2);
+    s.line(cx + armX, armY, 52, armY - 4, PAL.woodDeep, 2);
+    s.rect(49, armY - 4, 10, 9, PAL.red);
+    s.rect(53, armY - 4, 2, 9, PAL.gold);
+    s.rect(49, armY - 1, 10, 2, PAL.gold);
+    s.rect(51, armY - 6, 6, 2, PAL.gold);
+    return;
+  }
+  if (style === 'candy') {
+    s.line(cx - armX, armY, 7, armY - 10, PAL.woodDeep, 2);
+    s.line(cx + armX, armY, 55, armY - 4, PAL.woodDeep, 2);
+    s.rect(51, armY - 16, 6, 2, PAL.white);
+    s.rect(50, armY - 15, 2, 3, PAL.red);
+    s.rect(55, armY - 14, 2, 22, PAL.white);
+    for (let dy = -11; dy <= 5; dy += 6) s.rect(55, armY + dy, 2, 3, PAL.red);
+    return;
+  }
   // Classic stick arms
   s.line(cx - armX, armY, 6, armY - 10, PAL.woodDeep, 2);
   s.line(9, armY - 8, 8, armY - 15, PAL.woodDeep, 2);
@@ -66,6 +88,8 @@ function drawScarf(s, cx, neckY, style) {
     red: [PAL.red, PAL.redHi, PAL.redDark],
     striped: [PAL.red, PAL.leafHi, PAL.leafDark],
     ice: ['#4f8be8', '#9ff5ff', '#2d5aa8'],
+    gold: [PAL.gold, PAL.warmHi, PAL.goldDark],
+    pink: ['#e87a96', '#ffd4e2', '#b84b6e'],
   };
   const [main, hi, dark] = palettes[style] || palettes.red;
   s.ellipse(cx, neckY, 13, 4, main);
@@ -96,6 +120,22 @@ function drawFace(s, cx, headY, face, nose) {
     }
     s.rect(cx - 9, headY + 1, 3, 2, '#f59a9a');
     s.rect(cx + 6, headY + 1, 3, 2, '#f59a9a');
+  } else if (face === 'wink') {
+    s.rect(cx - 7, headY - 3, 4, 1, PAL.outline);
+    s.px(cx - 8, headY - 2, PAL.outline);
+    s.px(cx - 3, headY - 2, PAL.outline);
+    s.rect(cx + 3, headY - 5, 3, 4, PAL.outline);
+    s.px(cx + 3, headY - 5, PAL.white);
+    s.rect(cx - 9, headY + 1, 3, 2, '#f59a9a');
+    s.rect(cx + 6, headY + 1, 3, 2, '#f59a9a');
+  } else if (face === 'cool') {
+    s.rect(cx - 10, headY - 6, 8, 5, '#231a34');
+    s.rect(cx + 2, headY - 6, 8, 5, '#231a34');
+    s.rect(cx - 2, headY - 5, 4, 2, '#231a34');
+    s.px(cx - 8, headY - 5, '#8ef2ff');
+    s.px(cx - 7, headY - 4, '#8ef2ff');
+    s.px(cx + 4, headY - 5, '#8ef2ff');
+    s.px(cx + 5, headY - 4, '#8ef2ff');
   } else {
     for (const x of [cx - 7, cx + 3]) {
       s.rect(x, headY - 5, 3, 4, PAL.outline);
@@ -109,6 +149,9 @@ function drawFace(s, cx, headY, face, nose) {
     s.px(cx - 1, headY, PAL.white);
   } else if (nose === 'button') {
     s.rect(cx - 2, headY, 3, 3, PAL.outline);
+  } else if (nose === 'ice') {
+    s.poly([[cx - 2, headY], [cx - 13, headY + 3], [cx - 2, headY + 5]], '#70b8ff');
+    s.line(cx - 3, headY + 1, cx - 10, headY + 2, '#e4fbff');
   } else {
     s.poly([[cx - 2, headY], [cx - 14, headY + 3], [cx - 2, headY + 5]], PAL.warmLow);
   }
@@ -146,6 +189,24 @@ function drawProp(s, cx, chestY, prop) {
     s.rect(cx + 1, chestY + 2, 2, 2, PAL.red);
     return;
   }
+  if (prop === 'bell') {
+    s.rect(cx - 1, chestY - 3, 2, 2, PAL.redHi);
+    s.poly([[cx - 3, chestY - 1], [cx + 3, chestY - 1], [cx + 5, chestY + 5], [cx - 5, chestY + 5]], PAL.gold);
+    s.rect(cx - 4, chestY + 5, 8, 1, PAL.goldDark);
+    s.rect(cx - 2, chestY, 1, 4, PAL.warmHi);
+    s.rect(cx - 1, chestY + 6, 2, 2, PAL.woodDeep);
+    return;
+  }
+  if (prop === 'snowflake') {
+    s.rect(cx - 4, chestY + 2, 9, 1, '#8ef2ff');
+    s.rect(cx, chestY - 2, 1, 9, '#8ef2ff');
+    s.px(cx - 3, chestY - 1, PAL.white);
+    s.px(cx + 3, chestY - 1, PAL.white);
+    s.px(cx - 3, chestY + 5, PAL.white);
+    s.px(cx + 3, chestY + 5, PAL.white);
+    s.px(cx, chestY + 2, PAL.white);
+    return;
+  }
   // Classic coal buttons
   for (const dy of [-2, 5, 13]) s.rect(cx - 2, chestY + dy, 3, 3, PAL.outline);
 }
@@ -174,6 +235,34 @@ function drawHat(s, cx, hatY, style, rng) {
     }
     return;
   }
+  if (style === 'crown') {
+    const topY = Math.max(2, hatY - 11);
+    s.rect(cx - 10, hatY - 5, 20, 5, PAL.gold);
+    s.rect(cx - 10, topY, 3, hatY - 4 - topY, '#fff2b8');
+    s.rect(cx - 2, Math.max(2, topY - 1), 4, hatY - 3 - topY, '#fff2b8');
+    s.rect(cx + 7, topY, 3, hatY - 4 - topY, '#fff2b8');
+    s.rect(cx - 10, hatY - 1, 20, 1, PAL.goldDark);
+    s.rect(cx - 1, hatY - 4, 2, 2, PAL.red);
+    s.px(cx - 6, hatY - 3, '#8ef2ff');
+    s.px(cx + 6, hatY - 3, '#8ef2ff');
+    return;
+  }
+  if (style === 'earmuffs') {
+    s.rect(cx - 10, hatY - 2, 20, 3, PAL.white);
+    s.rect(cx - 12, hatY + 1, 24, 2, PAL.snowHi);
+    for (const d of [-1, 1]) {
+      s.ellipse(cx + d * 13, hatY + 9, 3.5, 4.5, '#e87a96');
+      s.ellipse(cx + d * 13, hatY + 9, 1.5, 2.5, '#ffd4e2');
+    }
+    return;
+  }
+  if (style === 'beret') {
+    s.ellipse(cx - 1, hatY - 2, 13, 5.5, '#8f6ad0');
+    s.rect(cx - 8, hatY - 6, 8, 2, '#b9a4f0');
+    s.rect(cx - 11, hatY - 1, 22, 3, '#5a468a');
+    s.rect(cx - 1, Math.max(2, hatY - 9), 2, 2, '#5a468a');
+    return;
+  }
   // Classic top hat
   const topY = Math.max(2, hatY - 15);
   s.ellipse(cx, hatY, 16, 3.5, PAL.iron);
@@ -191,9 +280,17 @@ export function makeCustomSnowman(parts = {}) {
   const shape = BODY_SHAPES[parts.body] || BODY_SHAPES.classic;
 
   const ball = (y, rx, ry) => {
-    s.ellipse(cx, y, rx, ry, PAL.snowShade);
-    s.ellipse(cx - 2, y - 2, rx - 2, ry - 2, '#e9e0fb');
-    s.ellipse(cx - 6, y - 5, rx * 0.5, ry * 0.45, PAL.white);
+    if (shape.crystal) {
+      s.ellipse(cx, y, rx, ry, '#70b8ff');
+      s.ellipse(cx - 2, y - 2, rx - 2, ry - 2, '#c8f0ff');
+      s.ellipse(cx - 5, y - 5, rx * 0.45, ry * 0.4, PAL.white);
+      s.px(cx + Math.round(rx * 0.4), y - 2, PAL.white);
+      s.px(cx - Math.round(rx * 0.5), y + 3, '#e4fbff');
+    } else {
+      s.ellipse(cx, y, rx, ry, PAL.snowShade);
+      s.ellipse(cx - 2, y - 2, rx - 2, ry - 2, '#e9e0fb');
+      s.ellipse(cx - 6, y - 5, rx * 0.5, ry * 0.45, PAL.white);
+    }
   };
 
   drawArms(s, cx, shape.armX, shape.armY, parts.arms || 'sticks');

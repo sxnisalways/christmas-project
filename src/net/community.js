@@ -264,6 +264,11 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     };
   }
 
+  function ensureHeartbeat() {
+    if (!started || heartbeatTimer || !storage.onboarded) return;
+    heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS);
+  }
+
   async function syncProfile({ online = true, keepalive = false } = {}) {
     if (mode !== 'supabase' || !client) return false;
     try {
@@ -284,6 +289,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         }).catch(() => {});
       }
       setStatus('online');
+      ensureHeartbeat();
       return true;
     } catch {
       setStatus('error');
@@ -292,7 +298,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   }
 
   async function sendHeartbeat() {
-    if (mode !== 'supabase' || !client || (typeof document !== 'undefined' && document.hidden)) return;
+    if (mode !== 'supabase' || !client || !storage.onboarded || (typeof document !== 'undefined' && document.hidden)) return;
     if (!client.userId) {
       await syncProfile({ online: true });
       return;
@@ -329,13 +335,17 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     if (started) return;
     started = true;
     if (mode !== 'supabase' || !client) return;
-    setStatus('connecting');
-    await syncProfile({ online: true });
-    heartbeatTimer = setInterval(sendHeartbeat, HEARTBEAT_MS);
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', sendOfflineBeacon);
       document.addEventListener('visibilitychange', handleVisibility);
     }
+    if (!storage.onboarded) {
+      setStatus('online');
+      return;
+    }
+    setStatus('connecting');
+    await syncProfile({ online: true });
+    ensureHeartbeat();
   }
 
   function stop() {
@@ -371,6 +381,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     if (!Array.isArray(rows)) return [];
     return rows
       .map((r) => normalizePlayerRow(r, defaultLook))
+      .filter((p) => !selfId || p.id !== selfId)
       .sort((a, b) => Number(b.online) - Number(a.online));
   }
 

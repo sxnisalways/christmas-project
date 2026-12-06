@@ -82,8 +82,14 @@ export function createEncounters({
     }
 
     for (let i = active.length - 1; i >= 0; i--) {
-      active[i].age += dt;
-      if (active[i].age >= active[i].duration) active.splice(i, 1);
+      const e = active[i];
+      if ((e.idA !== '__player__' && !scene.visitors.has(e.idA))
+        || (e.idB !== '__player__' && !scene.visitors.has(e.idB))) {
+        active.splice(i, 1);
+        continue;
+      }
+      e.age += dt;
+      if (e.age >= e.duration) active.splice(i, 1);
     }
 
     if (active.length >= MAX_ACTIVE_PAIRS) return;

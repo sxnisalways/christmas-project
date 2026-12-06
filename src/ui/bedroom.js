@@ -123,6 +123,18 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
     tab.addEventListener('click', (e) => { if (isReal(e)) showCategory(category); });
     tabs.append(tab);
   }
+  const randBtn = element('button', 'wardrobe-tab wardrobe-rand', 'สุ่มชุด');
+  randBtn.type = 'button';
+  randBtn.addEventListener('click', (e) => {
+    if (!isReal(e)) return;
+    const pick = (id) => {
+      const cat = WARDROBE.find((c) => c.id === id);
+      return cat.options[Math.floor(Math.random() * cat.options.length)].patch;
+    };
+    const patch = Object.assign({}, ...['hat', 'coat', 'scarf', 'legs', 'style', 'hair', 'acc'].map(pick));
+    wear({ patch });
+  });
+  tabs.append(randBtn);
 
   root.addEventListener('pointerdown', (e) => { pressed = { x: e.clientX, y: e.clientY }; }, true);
   toggle.addEventListener('click', (e) => { if (isReal(e)) setWardrobe(panel.hidden); });

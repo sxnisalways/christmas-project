@@ -88,6 +88,24 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     saveIds(backend, savedIds);
   }
 
+  function trimToLimit() {
+    const limit = computeLimit();
+    if (entries.size <= limit) return false;
+    // Drop offline visitors first, then most recently added online ones.
+    const removable = [
+      ...[...entries.entries()].filter(([, e]) => !e.actor.online).reverse(),
+      ...[...entries.entries()].filter(([, e]) => e.actor.online).reverse(),
+    ];
+    let changed = false;
+    for (const [id] of removable) {
+      if (entries.size <= limit) break;
+      entries.delete(id);
+      changed = true;
+    }
+    if (changed) persist();
+    return changed;
+  }
+
   function add(profile, { manual = false } = {}) {
     if (!profile || !profile.id) return { ok: false, reason: 'invalid' };
     if (entries.has(profile.id)) return { ok: false, reason: 'exists' };
@@ -169,6 +187,7 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
   function autoPopulate(roster) {
     if (!Array.isArray(roster) || !roster.length) return;
     syncFromProfiles(roster);
+    trimToLimit();
     const limit = computeLimit();
     const byId = new Map(roster.map((p) => [p.id, p]));
 
@@ -208,7 +227,10 @@ export function createVisitors(scene, { store = null, random = Math.random } = {
     add,
     remove,
     clear() { entries.clear(); persist(); },
-    reduce() { lite = true; },
+    reduce() {
+      lite = true;
+      return trimToLimit();
+    },
     syncFromProfiles,
     autoPopulate,
     restoreFromOnline: autoPopulate,

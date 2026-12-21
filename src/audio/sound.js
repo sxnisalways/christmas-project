@@ -6,6 +6,7 @@
 
 export const AUDIO_KEY = 'cw.v1.audio';
 const DEFAULT_VOLUME = 0.55;
+const PENDING_SFX_TTL_MS = 1500;
 
 // Public-domain Christmas music-box medley in C major with bass + chord rhythm.
 // Each bar: { beats, bass, chord, notes: [[midi, beatOffset, durBeats], ...] }
@@ -87,6 +88,8 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
   let windGain = null;
   let windFilter = null;
   let unlocked = false;
+  let resumePromise = null;
+  let pendingSfx = null; // { kind, at } single-slot to avoid stale SFX pile-up
   let melodyTimer = null;
   let crackleTimer = null;
   let songIndex = 0;
@@ -322,6 +325,14 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     } catch { /* ignore */ }
   }
 
+  function flushPendingSfx() {
+    if (!pendingSfx || muted || !ctx || ctx.state !== 'running') return;
+    const { kind, at } = pendingSfx;
+    pendingSfx = null;
+    if (performance.now() - at > PENDING_SFX_TTL_MS) return;
+    playNow(kind);
+  }
+
   // Must be called synchronously inside a user gesture for iOS Safari.
   function unlock() {
     kickIosMediaChannel();
@@ -335,21 +346,33 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       src.start(0);
     } catch { /* ignore */ }
 
-    const finishUnlock = () => {
+    const finishUnlock = (fromResume = false) => {
       if (!ctx || ctx.state !== 'running') return;
       const wasUnlocked = unlocked;
       unlocked = true;
       removeGestureListeners();
       applyGains();
       if (!muted && !melodyTimer) startLoops();
-      if (!wasUnlocked) emit();
+      flushPendingSfx();
+      if (!wasUnlocked || fromResume) emit();
     };
 
     if (ctx.state === 'suspended') {
-      const p = ctx.resume();
-      if (p && typeof p.then === 'function') p.then(finishUnlock).catch(() => {});
+      if (!resumePromise) {
+        try {
+          const p = ctx.resume();
+          if (p && typeof p.then === 'function') {
+            resumePromise = p
+              .then(() => finishUnlock(true))
+              .catch(() => {})
+              .finally(() => { resumePromise = null; });
+          }
+        } catch {
+          resumePromise = null;
+        }
+      }
     }
-    finishUnlock();
+    finishUnlock(false);
     return unlocked;
   }
 
@@ -362,23 +385,14 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     muted = Boolean(nextMuted);
     writePrefs(backend, { muted, volume });
     if (muted) {
+      pendingSfx = null;
       stopLoops();
       if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
     } else {
       unlock();
-      if (ctx && ctx.state === 'suspended') {
-        ctx.resume().then(() => {
-          unlocked = true;
-          applyGains();
-          startLoops();
-          play('chime');
-          emit();
-        }).catch(() => {});
-      } else {
-        applyGains();
-        startLoops();
-        play('chime');
-      }
+      applyGains();
+      startLoops();
+      play('chime');
     }
     applyGains();
     emit();
@@ -396,9 +410,14 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
   }
 
   function setEnvironment({ indoors: nextIndoors = false, storm = 0 } = {}) {
-    const changedIndoors = indoors !== Boolean(nextIndoors);
-    indoors = Boolean(nextIndoors);
-    stormLevel = Math.max(0, Math.min(1, Number(storm) || 0));
+    const cleanIndoors = Boolean(nextIndoors);
+    const cleanStorm = Math.max(0, Math.min(1, Number(storm) || 0));
+    const changedIndoors = indoors !== cleanIndoors;
+    const changedStorm = stormLevel !== cleanStorm
+      && (cleanStorm === 0 || stormLevel === 0 || Math.abs(stormLevel - cleanStorm) > 0.001);
+    if (!changedIndoors && !changedStorm) return;
+    indoors = cleanIndoors;
+    stormLevel = cleanStorm;
     applyGains();
     if (changedIndoors && unlocked && !muted) {
       if (indoors && !crackleTimer) crackleTimer = setTimeout(scheduleCrackle, 280);
@@ -406,13 +425,12 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     }
   }
 
-  function play(kind) {
-    if (muted) return false;
-    if (!unlocked || !ctx || ctx.state !== 'running') unlock();
-    if (!ctx || ctx.state !== 'running') return false;
+  function playNow(kind) {
+    if (muted || !ctx || ctx.state !== 'running') return false;
     const nowMs = performance.now();
     const cooldown = kind === 'shutter' ? 220 : kind === 'chime' ? 250 : 600;
-    if (nowMs - (lastSfx.get(kind) || 0) < cooldown) return false;
+    const prevMs = lastSfx.get(kind);
+    if (prevMs !== undefined && nowMs - prevMs < cooldown) return false;
     lastSfx.set(kind, nowMs);
 
     const t = ctx.currentTime + 0.01;
@@ -444,6 +462,18 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       [65, 72, 77].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.14, 1.15, 0.28, sfxGain));
     }
     return true;
+  }
+
+  function play(kind) {
+    if (muted) return false;
+    if (!unlocked || !ctx || ctx.state !== 'running') unlock();
+    if (!ctx) return false;
+    if (ctx.state !== 'running') {
+      if (resumePromise) pendingSfx = { kind, at: performance.now() };
+      return false;
+    }
+    pendingSfx = null;
+    return playNow(kind);
   }
 
   function handleVisibility() {

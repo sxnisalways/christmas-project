@@ -2,15 +2,26 @@
 // buttons, backdrop taps, Escape, and keeping keyboard focus inside. A window
 // sits outside #stage, so pointer and wheel events on it never reach the camera.
 // `scroller` is an optional scrolling area that keyboard users can reach.
+const FOCUSABLE = 'button, input, textarea, select, [tabindex]:not([tabindex="-1"])';
+
 export function createModal(root, { scroller = null, onOpen, onClose } = {}) {
-  const buttons = Array.from(root.querySelectorAll('button'));
   let returnFocus = null;
   // A touch that opens the window is followed by a synthetic click at the same
   // spot. Only presses that *start* inside the window may close it.
   let pressed = null;
 
-  const closeButton = root.querySelector('[data-close]') || buttons[0];
-  const focusClose = () => closeButton.focus({ preventScroll: true });
+  function isVisibleFocusable(el) {
+    if (!el || el.disabled || el.hidden) return false;
+    if (el.closest && el.closest('[hidden]')) return false;
+    return el.getClientRects ? el.getClientRects().length > 0 : true;
+  }
+  function getFocusable() {
+    return Array.from(root.querySelectorAll(FOCUSABLE)).filter(isVisibleFocusable);
+  }
+  const focusClose = () => {
+    const closeButton = root.querySelector('[data-close]') || getFocusable()[0];
+    if (closeButton && closeButton.focus) closeButton.focus({ preventScroll: true });
+  };
 
   function open() {
     if (!root.hidden) return;
@@ -57,7 +68,9 @@ export function createModal(root, { scroller = null, onOpen, onClose } = {}) {
     } else if (e.key === 'Tab') {
       // Keep keyboard focus inside the window.
       e.preventDefault();
-      const stops = [buttons[0], scroller, ...buttons.slice(1)].filter(Boolean);
+      const focusables = getFocusable();
+      const stops = [focusables[0], scroller, ...focusables.slice(1)].filter(Boolean);
+      if (!stops.length) return;
       const at = stops.indexOf(document.activeElement);
       stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
     }

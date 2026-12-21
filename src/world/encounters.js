@@ -83,8 +83,17 @@ export function createEncounters({
 
     for (let i = active.length - 1; i >= 0; i--) {
       const e = active[i];
-      if ((e.idA !== '__player__' && !scene.visitors.has(e.idA))
-        || (e.idB !== '__player__' && !scene.visitors.has(e.idB))) {
+      const hasA = e.idA === '__player__' || scene.visitors.has(e.idA);
+      const hasB = e.idB === '__player__' || scene.visitors.has(e.idB);
+      if (!hasA || !hasB) {
+        if (hasA) {
+          const wA = e.idA === '__player__' ? playerWalker : scene.visitors.walkerOf(e.idA);
+          if (wA && typeof wA.clearMeet === 'function') wA.clearMeet(e.b);
+        }
+        if (hasB) {
+          const wB = e.idB === '__player__' ? playerWalker : scene.visitors.walkerOf(e.idB);
+          if (wB && typeof wB.clearMeet === 'function') wB.clearMeet(e.a);
+        }
         active.splice(i, 1);
         continue;
       }

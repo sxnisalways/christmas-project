@@ -207,24 +207,53 @@ export async function compressBoardPhoto(dataUrl, { maxDim = 960, maxBytes = 120
   const srcW = img.naturalWidth || 640;
   const srcH = img.naturalHeight || 480;
   const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
-  const width = Math.max(64, Math.round(srcW * scale));
-  const height = Math.max(64, Math.round(srcH * scale));
+  let width = Math.max(64, Math.round(srcW * scale));
+  let height = Math.max(64, Math.round(srcH * scale));
 
   const c = document.createElement('canvas');
-  c.width = width;
-  c.height = height;
   const g = c.getContext('2d', { alpha: false });
-  g.imageSmoothingEnabled = false;
-  g.drawImage(img, 0, 0, width, height);
-
   const toBlob = (q) => new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/jpeg', q));
-  let blob = await toBlob(0.85);
-  for (const q of [0.72, 0.6, 0.48]) {
-    if (!blob || blob.size <= maxBytes) break;
-    blob = await toBlob(q);
+  const qualities = [0.85, 0.72, 0.6, 0.48];
+  let blob = null;
+  let usedQuality = 0.85;
+
+  for (let step = 0; step < 5; step++) {
+    c.width = width;
+    c.height = height;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, width, height);
+
+    for (const q of qualities) {
+      usedQuality = q;
+      blob = await toBlob(q);
+      if (!blob || blob.size <= maxBytes) break;
+    }
+    if (!blob || blob.size <= maxBytes || Math.max(width, height) <= 160) break;
+    width = Math.max(64, Math.round(width * 0.8));
+    height = Math.max(64, Math.round(height * 0.8));
   }
-  const outUrl = c.toDataURL('image/jpeg', 0.82);
+
+  let outUrl;
+  if (blob && typeof FileReader !== 'undefined') {
+    outUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : c.toDataURL('image/jpeg', usedQuality));
+      reader.onerror = () => resolve(c.toDataURL('image/jpeg', usedQuality));
+      reader.readAsDataURL(blob);
+    });
+  } else {
+    outUrl = c.toDataURL('image/jpeg', usedQuality);
+  }
   return { blob, dataUrl: outUrl, width, height };
+}
+
+function isMissingCaptionColumnError(err) {
+  if (!err) return false;
+  const msg = `${err.message || ''} ${err.detail || ''}`.toLowerCase();
+  const status = Number(err.status);
+  const isSchemaStatus = status === 400 || msg.includes('(400)') || msg.includes('pgrst204') || msg.includes('42703');
+  if (!isSchemaStatus) return false;
+  return msg.includes('caption') || msg.includes('pgrst204') || msg.includes('42703') || msg.includes('column');
 }
 
 export function createCommunityService({ storage, defaultLook, configOverride = null, mock = false } = {}) {
@@ -423,7 +452,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
           `memory_board_posts?select=${colsWithCap}&order=updated_at.desc&limit=${limit}`,
           { auth: false },
         );
-      } catch {
+      } catch (err) {
+        if (!isMissingCaptionColumnError(err)) throw err;
         boardSupportsCaption = false;
         rows = await client.rest(
           `memory_board_posts?select=${colsNoCap}&order=updated_at.desc&limit=${limit}`,
@@ -457,6 +487,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     if (mode !== 'supabase' || !client) return { ok: false, reason: 'offline' };
     await syncProfile({ online: true });
     const uid = client.userId;
+    if (!uid) return { ok: false, reason: 'no-session' };
     const objectPath = `${uid}/board.jpg`;
     const publicUrl = await client.uploadStorage('board-photos', objectPath, blob, 'image/jpeg');
     const cacheBusted = `${publicUrl}?t=${Date.now()}`;
@@ -477,7 +508,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
           headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
           body: { ...basePayload, caption: cleanCaption },
         });
-      } catch {
+      } catch (err) {
+        if (!isMissingCaptionColumnError(err)) throw err;
         boardSupportsCaption = false;
         await client.rest('memory_board_posts?on_conflict=user_id', {
           method: 'POST',

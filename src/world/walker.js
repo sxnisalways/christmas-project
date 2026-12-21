@@ -18,6 +18,7 @@ const THERE = 12;              // closer than this, a trip there would not show
 const CROSS_EVERY = { min: 120, max: 180 };   // seconds from one crossing to the next
 const CROSS_REST = { min: 3, max: 5 };        // seconds on the far bank
 const CROSS_FROM = 0.6;        // already this far over the bridge: not worth a trip
+const BRIDGE_SPLIT = 0.35;     // matches visitors.js plaza/far-bank split along the bridge
 
 export function createWalker(player, map, { spots = [], random = Math.random, canCrossBridge = true } = {}) {
   let route = [];
@@ -53,12 +54,15 @@ export function createWalker(player, map, { spots = [], random = Math.random, ca
 
   // Of a few random places, take the one farthest from where we have just been.
   function chooseRoute() {
+    const bridge = !canCrossBridge && map.bridge && typeof map.bridge.along === 'function' ? map.bridge : null;
+    const onFarSide = bridge ? bridge.along(player) < BRIDGE_SPLIT : false;
     let best = null;
     let found = 0;
     for (let n = 0; n < 60 && found < 4; n++) {
       const spot = map.centre(map.cells[Math.floor(random() * map.cells.length)]);
       const length = apart(player, spot);
       if (length < TRIP.min || length > TRIP.max || !map.restable(spot)) continue;
+      if (bridge && (bridge.along(spot) < BRIDGE_SPLIT) !== onFarSide) continue;
       found += 1;
       const score = Math.min(...recent.map((r) => apart(r, spot)));
       if (!best || score > best.score) best = { spot, score };
@@ -217,6 +221,13 @@ export function createWalker(player, map, { spots = [], random = Math.random, ca
     }
   }
 
+  function clearMeet(target = null) {
+    if (target && meetTarget && meetTarget !== target) return;
+    meetLeft = 0;
+    meetTarget = null;
+    if (route.length) lookAlongPath();
+  }
+
   return {
     get walking() { return route.length > 0 && meetLeft <= 0; },
     get interacting() { return meetLeft > 0; },
@@ -225,6 +236,7 @@ export function createWalker(player, map, { spots = [], random = Math.random, ca
     // The id of the activity point being looked at, or null.
     get looking() { return looking ? looking.id : null; },
     startMeet,
+    clearMeet,
     // `paused`: a window is open over the village, so stand still.
     update(dt, { paused = false } = {}) {
       player.clock += dt;

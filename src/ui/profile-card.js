@@ -131,7 +131,18 @@ export function createProfileCard(root, scene, {
     }
   }
 
+  let lastPortraitCanvas = null;
+  if (latestImg) {
+    latestImg.addEventListener('error', () => {
+      latestImg.hidden = true;
+      latestImg.removeAttribute('src');
+      photo.hidden = false;
+      paintMemoryPhoto(photo, scene, lastPortraitCanvas);
+    });
+  }
+
   function applyPhoto(profile) {
+    lastPortraitCanvas = profile.portraitCanvas || null;
     if (galleryButton) {
       galleryButton.hidden = Boolean(profile.sample || profile.visitor || !onOpenGallery);
       galleryButton.textContent = `แกลเลอรี (${profile.photoCount || 0}/${profile.photoMax || 6})`;
@@ -146,7 +157,7 @@ export function createProfileCard(root, scene, {
         latestImg.removeAttribute('src');
       }
       photo.hidden = false;
-      paintMemoryPhoto(photo, scene, profile.portraitCanvas || null);
+      paintMemoryPhoto(photo, scene, lastPortraitCanvas);
     }
   }
 

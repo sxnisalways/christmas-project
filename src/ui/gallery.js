@@ -158,7 +158,7 @@ export function createGallery({
     currentId = null;
     render();
     if (onChange) onChange();
-    closeBtn.focus({ preventScroll: true });
+    if (!galleryRoot.hidden) closeBtn.focus({ preventScroll: true });
   }
 
   async function saveCurrentPhoto() {
@@ -177,6 +177,8 @@ export function createGallery({
         fallbackRoot.hidden = false;
         if (fallbackCloseBtn) fallbackCloseBtn.focus({ preventScroll: true });
       }
+    } catch (err) {
+      console.error('Failed to save photo:', err);
     } finally {
       saving = false;
       if (viewerSaveBtn) {

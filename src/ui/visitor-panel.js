@@ -27,6 +27,7 @@ export function createVisitorPanel({
   labelsRoot,
   community,
   visitors,
+  canOpen = null,
   onSelectVisitor = null,
 }) {
   const summaryEl = root.querySelector('.visitor-summary');
@@ -219,7 +220,9 @@ export function createVisitorPanel({
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => refreshRoster());
   }
-  button.addEventListener('click', () => modal.open());
+  button.addEventListener('click', () => {
+    if (!canOpen || canOpen()) modal.open();
+  });
 
   function syncLabels({ hidden = false, project }) {
     if (!labelsRoot) return;

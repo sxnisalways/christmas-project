@@ -63,6 +63,7 @@ export function createMemoryBoard(root, {
   pickerRoot = null,
   photos = null,
   community = null,
+  onBoardChange = null,
   onViewPhoto = null,
   onViewCommunityPhoto = null,
 } = {}) {
@@ -86,6 +87,7 @@ export function createMemoryBoard(root, {
   let communityPosts = [];
   let loadingCommunity = false;
   let communityError = '';
+  let syncSeq = 0;
 
   function syncPickerCounter() {
     if (!pickerCaptionInput) return '';
@@ -113,10 +115,12 @@ export function createMemoryBoard(root, {
     if (!community || !community.isOnlineAvailable || !photos) return;
     const item = photos.get(photoId);
     if (!item) return;
+    const seq = ++syncSeq;
     setSyncNote('กำลังแชร์รูปขึ้นบอร์ดหมู่บ้าน...');
     try {
       const prepared = await compressBoardPhoto(item.dataUrl);
-      await community.publishBoardPhoto({
+      if (seq !== syncSeq) return;
+      const res = await community.publishBoardPhoto({
         blob: prepared.blob,
         dataUrl: prepared.dataUrl,
         width: prepared.width,
@@ -124,21 +128,30 @@ export function createMemoryBoard(root, {
         takenDate: item.date,
         caption: caption || item.caption || '',
       });
+      if (seq !== syncSeq) return;
+      if (!res || !res.ok) {
+        setSyncNote('เก็บในเครื่องแล้ว แต่ยังอัปโหลดขึ้นบอร์ดชุมชนไม่สำเร็จ', true);
+        return;
+      }
       setSyncNote('แชร์รูปขึ้นบอร์ดหมู่บ้านแล้ว');
       await refreshCommunity();
     } catch {
+      if (seq !== syncSeq) return;
       setSyncNote('เก็บในเครื่องแล้ว แต่ยังอัปโหลดขึ้นบอร์ดชุมชนไม่สำเร็จ', true);
     }
   }
 
   async function syncRemove() {
     if (!community || !community.isOnlineAvailable) return;
+    const seq = ++syncSeq;
     setSyncNote('กำลังนำรูปออกจากบอร์ดหมู่บ้าน...');
     try {
       await community.removeBoardPhoto();
+      if (seq !== syncSeq) return;
       setSyncNote('');
       await refreshCommunity();
     } catch {
+      if (seq !== syncSeq) return;
       setSyncNote('นำออกจากเครื่องแล้ว แต่ยังอัปเดตบอร์ดชุมชนไม่สำเร็จ', true);
     }
   }
@@ -234,6 +247,7 @@ export function createMemoryBoard(root, {
       removeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         photos.removeFromBoard(item.id);
+        if (onBoardChange) onBoardChange();
         render();
         syncRemove();
       });
@@ -283,6 +297,7 @@ export function createMemoryBoard(root, {
         card.addEventListener('click', () => {
           const caption = sanitizeBoardCaption(pickerCaptionInput ? pickerCaptionInput.value : '');
           photos.addToBoard(item.id, caption);
+          if (onBoardChange) onBoardChange();
           closePicker();
           render();
           syncPublish(item.id, caption);

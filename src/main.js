@@ -195,10 +195,12 @@ function start() {
 
   // Tappable places in the village, found by their scene object.
   let gallery = null;
+  let prevBoardCount = photos.boardCount;
   const memoryBoard = createMemoryBoard(document.getElementById('memory-modal'), {
     pickerRoot: document.getElementById('board-picker'),
     photos,
     community,
+    onBoardChange: () => { prevBoardCount = photos.boardCount; },
     onViewPhoto: (id) => { if (gallery) gallery.openViewer(id); },
     onViewCommunityPhoto: (post) => { if (gallery) gallery.openCommunityViewer(post); },
   });
@@ -276,7 +278,9 @@ function start() {
     onSavePhoto: (photo) => exportMemoryCardPng(photo),
     onChange() {
       if (profileCard && profileCard.isOpen) profileCard.refresh(buildProfile(storage, photos));
-      if (photos.boardCount === 0) memoryBoard.syncRemove();
+      const currentBoardCount = photos.boardCount;
+      if (prevBoardCount > 0 && currentBoardCount === 0) memoryBoard.syncRemove();
+      prevBoardCount = currentBoardCount;
       if (memoryBoard.isOpen) memoryBoard.render();
     },
   });
@@ -360,6 +364,7 @@ function start() {
     labelsRoot: document.getElementById('visitor-labels'),
     community,
     visitors: scene.visitors,
+    canOpen: () => !windowOpen() && !bedroom.isOpen,
     onSelectVisitor: openVisitorCard,
   });
   community.start().finally(() => visitorPanel.startSync());
@@ -399,7 +404,9 @@ function start() {
 
   const homeButton = controls.querySelector('[data-action="home"]');
   paintHomeIcon(homeButton.querySelector('canvas'));
-  homeButton.addEventListener('click', () => bedroom.open());
+  homeButton.addEventListener('click', () => {
+    if (!windowOpen() && !bedroom.isOpen) bedroom.open();
+  });
 
   const finishNaming = (rawName) => {
     const saved = storage.completeOnboarding(rawName, scene.player.look);
@@ -586,6 +593,7 @@ function start() {
         effects.snow.reduce();
         effects.eventsFx.reduce();
         scene.visitors.reduce();
+        if (visitorPanel) visitorPanel.syncButton();
       }
       if (showDebug) {
         debug.hidden = false;

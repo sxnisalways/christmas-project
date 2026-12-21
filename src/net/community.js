@@ -13,9 +13,80 @@ const HEARTBEAT_MS = 45000;
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
 
 export const WISH_KEY = 'cw.v1.wish';
+export const WISH_REACTION_KEY = 'cw.v1.wish_reactions';
+export const WISH_REACTION_EMOJIS = ['heart', 'tree', 'sparkle'];
 export const MAX_WISH_RECIPIENT = 24;
 export const MAX_WISH_MESSAGE = 120;
 export const WISH_ORNAMENTS = ['star', 'bell', 'gift', 'flake', 'bauble', 'heart'];
+
+const MOCK_WISH_REACTIONS = [
+  { wish_user_id: 'mock-merry', reactor_user_id: 'mock-snowy', emoji: 'heart' },
+  { wish_user_id: 'mock-merry', reactor_user_id: 'mock-winter', emoji: 'tree' },
+  { wish_user_id: 'mock-merry', reactor_user_id: 'mock-cookie', emoji: 'sparkle' },
+  { wish_user_id: 'mock-snowy', reactor_user_id: 'mock-noel', emoji: 'heart' },
+  { wish_user_id: 'mock-winter', reactor_user_id: 'mock-merry', emoji: 'sparkle' },
+  { wish_user_id: 'mock-cookie', reactor_user_id: 'mock-jingle', emoji: 'tree' },
+  { wish_user_id: 'mock-noel', reactor_user_id: 'mock-snowy', emoji: 'heart' },
+  { wish_user_id: 'mock-jingle', reactor_user_id: 'mock-merry', emoji: 'heart' },
+];
+
+function readLocalReactions() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(WISH_REACTION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalReactions(data) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    window.localStorage.setItem(WISH_REACTION_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function emptyReactionEntry() {
+  return { heart: 0, tree: 0, sparkle: 0, mine: { heart: false, tree: false, sparkle: false } };
+}
+
+function buildReactionMapFromRows(rows, selfId) {
+  const map = {};
+  if (!Array.isArray(rows)) return map;
+  for (const r of rows) {
+    const wishId = String(r.wish_user_id || '');
+    const emoji = String(r.emoji || '');
+    if (!wishId || !WISH_REACTION_EMOJIS.includes(emoji)) continue;
+    if (!map[wishId]) map[wishId] = emptyReactionEntry();
+    map[wishId][emoji] += 1;
+    if (selfId && String(r.reactor_user_id || '') === selfId) {
+      map[wishId].mine[emoji] = true;
+    }
+  }
+  return map;
+}
+
+function buildLocalReactionMap() {
+  const local = readLocalReactions();
+  const map = {};
+  for (const [wishId, list] of Object.entries(local)) {
+    if (!Array.isArray(list)) continue;
+    for (const emoji of list) {
+      if (!WISH_REACTION_EMOJIS.includes(emoji)) continue;
+      if (!map[wishId]) map[wishId] = emptyReactionEntry();
+      map[wishId][emoji] += 1;
+      map[wishId].mine[emoji] = true;
+    }
+  }
+  return map;
+}
 
 export function sanitizeWishOrnament(raw) {
   return typeof raw === 'string' && WISH_ORNAMENTS.includes(raw) ? raw : 'star';
@@ -408,9 +479,11 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let started = false;
   let boardSupportsCaption = true;
   let wishesTableMissing = false;
+  let reactionsTableMissing = false;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
   let mockBoard = null;
   let mockWishes = null;
+  let mockReactions = null;
   const ensureMockBoard = () => {
     if (!mockBoard) mockBoard = buildMockBoardPosts();
     return mockBoard;
@@ -418,6 +491,10 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   const ensureMockWishes = () => {
     if (!mockWishes) mockWishes = MOCK_TREE_WISHES.map((w) => ({ ...w }));
     return mockWishes;
+  };
+  const ensureMockReactions = () => {
+    if (!mockReactions) mockReactions = MOCK_WISH_REACTIONS.map((r) => ({ ...r }));
+    return mockReactions;
   };
   const listeners = new Set();
 
@@ -819,6 +896,85 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     return { ok: true, source: 'supabase' };
   }
 
+  async function fetchWishReactions() {
+    if (mode === 'mock') {
+      return buildReactionMapFromRows(ensureMockReactions(), 'mock-self');
+    }
+    if (mode !== 'supabase' || !client || reactionsTableMissing) {
+      return buildLocalReactionMap();
+    }
+    try {
+      const rows = await client.rest(
+        'tree_wish_reactions?select=wish_user_id,reactor_user_id,emoji&limit=1000',
+        { auth: false },
+      );
+      return buildReactionMapFromRows(rows, client.userId);
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        reactionsTableMissing = true;
+        return buildLocalReactionMap();
+      }
+      throw err;
+    }
+  }
+
+  async function toggleWishReaction(wishUserId, emoji) {
+    const wishId = String(wishUserId || '');
+    if (!wishId || !WISH_REACTION_EMOJIS.includes(emoji)) {
+      return { ok: false, reason: 'invalid' };
+    }
+    const local = readLocalReactions();
+    const curList = Array.isArray(local[wishId]) ? local[wishId].filter((e) => WISH_REACTION_EMOJIS.includes(e)) : [];
+    const hadLocal = curList.includes(emoji);
+    const nextActive = !hadLocal;
+    const nextList = nextActive ? [...new Set([...curList, emoji])] : curList.filter((e) => e !== emoji);
+    if (nextList.length) local[wishId] = nextList;
+    else delete local[wishId];
+    writeLocalReactions(local);
+
+    if (mode === 'mock') {
+      const rows = ensureMockReactions();
+      const idx = rows.findIndex((r) => r.wish_user_id === wishId && r.reactor_user_id === 'mock-self' && r.emoji === emoji);
+      if (idx >= 0) {
+        rows.splice(idx, 1);
+        return { ok: true, active: false, source: 'mock' };
+      }
+      rows.push({ wish_user_id: wishId, reactor_user_id: 'mock-self', emoji });
+      return { ok: true, active: true, source: 'mock' };
+    }
+
+    if (mode !== 'supabase' || !client || reactionsTableMissing) {
+      return { ok: true, active: nextActive, source: 'local' };
+    }
+
+    await syncProfile({ online: true });
+    const uid = client.userId;
+    if (!uid) return { ok: true, active: nextActive, source: 'local' };
+
+    try {
+      if (nextActive) {
+        await client.rest('tree_wish_reactions', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+          body: { wish_user_id: wishId, reactor_user_id: uid, emoji },
+        });
+      } else {
+        await client.rest(
+          `tree_wish_reactions?wish_user_id=eq.${encodeURIComponent(wishId)}`
+          + `&reactor_user_id=eq.${encodeURIComponent(uid)}&emoji=eq.${encodeURIComponent(emoji)}`,
+          { method: 'DELETE', headers: { Prefer: 'return=minimal' } },
+        );
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        reactionsTableMissing = true;
+        return { ok: true, active: nextActive, source: 'local' };
+      }
+      throw err;
+    }
+    return { ok: true, active: nextActive, source: 'supabase' };
+  }
+
   function enableMock(customVisitors = null) {
     mode = 'mock';
     if (Array.isArray(customVisitors)) mockPlayers = customVisitors;
@@ -845,6 +1001,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     fetchTreeWishes,
     publishTreeWish,
     deleteTreeWish,
+    fetchWishReactions,
+    toggleWishReaction,
     enableMock,
   };
 }

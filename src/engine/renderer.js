@@ -127,6 +127,7 @@ export class Renderer {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
 
+    const placed = [];
     for (const { actor, text, isSelf } of tags) {
       const cx = Math.round(actor.x - left);
       const anchorY = Math.round(actor.y - top - 42);
@@ -135,7 +136,18 @@ export class Renderer {
       const bw = tw + 6;
       const bh = 12;
       const bx = Math.round(cx - bw / 2);
-      const by = Math.round(anchorY - bh);
+      let by = Math.round(anchorY - bh);
+      for (let pass = 0; pass < 3; pass++) {
+        const hit = placed.some((p) => (
+          bx < p.bx + p.bw + 2
+          && bx + bw + 2 > p.bx
+          && by < p.by + p.bh + 1
+          && by + bh + 1 > p.by
+        ));
+        if (!hit) break;
+        by -= 12;
+      }
+      placed.push({ bx, by, bw, bh });
 
       // Pixel-stepped translucent pill (1px clipped corners, crisp border).
       g.fillStyle = isSelf ? 'rgba(255, 211, 90, 0.85)' : 'rgba(142, 242, 255, 0.72)';

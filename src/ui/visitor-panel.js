@@ -239,6 +239,18 @@ export function createVisitorPanel({
         labelNodes.delete(id);
       }
     }
+    const placed = [];
+    const resolveTagY = (cx, top, w) => {
+      let y = top;
+      for (let pass = 0; pass < 3; pass++) {
+        const hit = placed.some((p) => Math.abs(cx - p.cx) < (w + p.w) / 2 + 4 && Math.abs(y - p.top) < 18);
+        if (!hit) break;
+        y -= 18;
+      }
+      placed.push({ cx, top: y, w });
+      return y;
+    };
+
     if (!hasSelf) {
       if (selfLabelNode) selfLabelNode.hidden = true;
     } else {
@@ -255,7 +267,9 @@ export function createVisitorPanel({
       const offscreen = cx < -40 || cx > window.innerWidth + 40 || top < -24 || top > window.innerHeight + 24;
       selfLabelNode.hidden = offscreen;
       if (!offscreen) {
-        selfLabelNode.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(top)}px, 0) translate(-50%, -100%)`;
+        const estW = Math.max(36, Array.from(self.name).length * 7.2 + 14);
+        const y = resolveTagY(cx, top, estW);
+        selfLabelNode.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
       }
     }
     if (hidden) return;
@@ -284,7 +298,9 @@ export function createVisitorPanel({
       const offscreen = cx < -40 || cx > window.innerWidth + 40 || top < -24 || top > window.innerHeight + 24;
       el.hidden = offscreen;
       if (!offscreen) {
-        el.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(top)}px, 0) translate(-50%, -100%)`;
+        const estW = Math.max(36, el.offsetWidth || (Array.from(v.name).length * 7.2 + 14));
+        const y = resolveTagY(cx, top, estW);
+        el.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
       }
     }
   }

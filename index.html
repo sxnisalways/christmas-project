@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.14.2">
+  <link rel="stylesheet" href="styles/main.css?v=0.14.3">
 </head>
 <body>
   <main id="stage">
@@ -217,6 +217,14 @@
           <article class="wish-reader wish-tag-card" data-wish-reader aria-live="polite">
             <p class="wish-reader-empty">แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย</p>
           </article>
+          <div class="wish-reactions" data-wish-reactions hidden>
+            <span class="wish-reactions-label">ส่งกำลังใจให้คำอวยพรนี้</span>
+            <div class="wish-reactions-btns">
+              <button type="button" class="dialog-btn soft wish-react-btn" data-wish-react="heart" aria-pressed="false"><span aria-hidden="true">❤️</span><span class="wish-react-count" data-react-count="heart">0</span></button>
+              <button type="button" class="dialog-btn soft wish-react-btn" data-wish-react="tree" aria-pressed="false"><span aria-hidden="true">🎄</span><span class="wish-react-count" data-react-count="tree">0</span></button>
+              <button type="button" class="dialog-btn soft wish-react-btn" data-wish-react="sparkle" aria-pressed="false"><span aria-hidden="true">✨</span><span class="wish-react-count" data-react-count="sparkle">0</span></button>
+            </div>
+          </div>
           <p class="wish-status" data-wish-status aria-live="polite" hidden></p>
           <button type="button" class="dialog-btn gold wish-toggle-btn" data-wish-toggle aria-expanded="false">แขวนคำอวยพรของฉัน</button>
           <form class="wish-form" data-wish-form novalidate hidden>
@@ -549,6 +557,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.14.2"></script>
+  <script type="module" src="src/main.js?v=0.14.3"></script>
 </body>
 </html>

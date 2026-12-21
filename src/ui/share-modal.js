@@ -40,8 +40,16 @@ function canvasToPngBlob(canvas) {
   });
 }
 
-function wrapTextLines(g, text, maxWidth, maxLines = 3) {
-  const words = text.split(/\s+/).filter(Boolean);
+const thaiSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('th', { granularity: 'word' })
+  : null;
+
+export function wrapTextLines(g, text, maxWidth, maxLines = 3) {
+  const clean = String(text || '').trim();
+  if (!clean) return [];
+  const tokens = thaiSegmenter
+    ? Array.from(thaiSegmenter.segment(clean), (s) => s.segment)
+    : clean.split(/(\s+)/);
   const lines = [];
   let line = '';
   const pushCharWrap = (token) => {
@@ -49,7 +57,7 @@ function wrapTextLines(g, text, maxWidth, maxLines = 3) {
     for (const ch of Array.from(token)) {
       const test = chunk + ch;
       if (g.measureText(test).width > maxWidth && chunk) {
-        lines.push(chunk);
+        lines.push(chunk.trimEnd());
         chunk = ch;
         if (lines.length >= maxLines) return '';
       } else {
@@ -58,25 +66,34 @@ function wrapTextLines(g, text, maxWidth, maxLines = 3) {
     }
     return chunk;
   };
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (g.measureText(test).width <= maxWidth) {
+  for (const tok of tokens) {
+    if (!tok) continue;
+    const isSpace = /^\s+$/.test(tok);
+    if (isSpace && !line) continue;
+    const test = line + tok;
+    if (g.measureText(test.trimEnd()).width <= maxWidth) {
       line = test;
-    } else if (g.measureText(word).width > maxWidth) {
-      if (line) {
-        lines.push(line);
-        if (lines.length >= maxLines) break;
-        line = '';
-      }
-      line = pushCharWrap(word);
+      continue;
+    }
+    if (isSpace) {
+      if (line.trimEnd()) lines.push(line.trimEnd());
+      line = '';
+      if (lines.length >= maxLines) break;
+      continue;
+    }
+    if (line.trimEnd()) {
+      lines.push(line.trimEnd());
+      line = '';
+      if (lines.length >= maxLines) break;
+    }
+    if (g.measureText(tok).width > maxWidth) {
+      line = pushCharWrap(tok);
       if (lines.length >= maxLines) break;
     } else {
-      lines.push(line);
-      if (lines.length >= maxLines) { line = ''; break; }
-      line = word;
+      line = tok;
     }
   }
-  if (line && lines.length < maxLines) lines.push(line);
+  if (line.trimEnd() && lines.length < maxLines) lines.push(line.trimEnd());
   return lines.slice(0, maxLines);
 }
 
@@ -283,29 +300,40 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
 
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  g.direction = 'ltr';
   if (recipient) {
     g.font = '700 22px system-ui, -apple-system, sans-serif';
     g.fillStyle = '#8e2742';
     g.fillText(`ถึง ${recipient}`, STORY_W / 2, cardY + 46);
   }
-  g.font = '700 25px system-ui, -apple-system, sans-serif';
+  const msgLen = Array.from(displayMsg).length;
+  const msgFontSize = msgLen <= 28 ? 32 : msgLen <= 64 ? 26 : 23;
+  const lineGap = msgLen <= 28 ? 40 : msgLen <= 64 ? 34 : 31;
+  g.font = `700 ${msgFontSize}px system-ui, -apple-system, sans-serif`;
   g.fillStyle = '#241639';
   const msgLines = wrapTextLines(g, displayMsg, cardW - 60, 3);
   const startMsgY = recipient
-    ? cardY + 102 - ((msgLines.length - 1) * 16)
-    : cardY + 96 - ((msgLines.length - 1) * 16);
+    ? cardY + 104 - ((msgLines.length - 1) * (lineGap / 2))
+    : cardY + 96 - ((msgLines.length - 1) * (lineGap / 2));
   msgLines.forEach((line, idx) => {
-    g.fillText(line, STORY_W / 2, startMsgY + idx * 33);
+    g.fillText(line, STORY_W / 2, startMsgY + idx * lineGap);
   });
 
   g.font = '700 20px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#5c4678';
   g.fillText(`— ${displayName}`, STORY_W / 2, cardY + cardH - 34);
 
-  // 9. Bottom invite text + IG Link Sticker dashed slot
+  // 9. Bottom invite text (vector 4-point stars instead of emoji for iOS Safari centering)
+  const inviteText = 'แวะมาแขวนคำอวยพรด้วยกันนะ';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'ltr';
   g.font = '700 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#fff1b4';
-  g.fillText('แวะมาแขวนคำอวยพรด้วยกันนะ ✨', STORY_W / 2, 1084);
+  g.fillText(inviteText, STORY_W / 2, 1084);
+  const inviteHalfW = g.measureText(inviteText).width / 2;
+  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1084, 8, 2.5, '#ffd35a');
+  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1084, 8, 2.5, '#ffd35a');
 
   const stickW = 410;
   const stickH = 82;
@@ -322,9 +350,12 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   g.stroke();
   g.restore();
 
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'ltr';
   g.font = '700 22px system-ui, -apple-system, sans-serif';
   g.fillStyle = 'rgba(255, 248, 230, 0.92)';
-  g.fillText('[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1);
+  g.fillText('[ แปะสติกเกอร์ลิงก์ตรงนี้ ]', STORY_W / 2, stickY + stickH / 2 + 1);
 
   return targetCanvas;
 }

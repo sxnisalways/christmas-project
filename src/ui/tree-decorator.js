@@ -197,6 +197,8 @@ export function createTreeDecorator(root, scene, {
   const wishRefreshBtn = root.querySelector('[data-wish-refresh]');
   const wishShareBtn = root.querySelector('[data-wish-share]');
   const wishReaderEl = root.querySelector('[data-wish-reader]');
+  const wishReactionsEl = root.querySelector('[data-wish-reactions]');
+  const wishReactBtns = Array.from(root.querySelectorAll('[data-wish-react]'));
   const wishGridEl = root.querySelector('[data-wish-grid]');
   const wishToggleBtn = root.querySelector('[data-wish-toggle]');
   const wishFormEl = root.querySelector('[data-wish-form]');
@@ -236,6 +238,7 @@ export function createTreeDecorator(root, scene, {
 
   // Wish Tree state
   let wishes = [];
+  let reactionMap = {};
   let selectedWishId = null;
   let selectedOrnament = 'star';
   let loadingWishes = false;
@@ -327,6 +330,24 @@ export function createTreeDecorator(root, scene, {
     }
   }
 
+  function renderReactions(wish) {
+    if (!wishReactionsEl) return;
+    if (!wish) {
+      wishReactionsEl.hidden = true;
+      return;
+    }
+    wishReactionsEl.hidden = false;
+    const entry = reactionMap[wish.userId] || { heart: 0, tree: 0, sparkle: 0, mine: {} };
+    for (const btn of wishReactBtns) {
+      const emoji = btn.dataset.wishReact;
+      const active = Boolean(entry.mine && entry.mine[emoji]);
+      const count = Math.max(0, Number(entry[emoji]) || 0);
+      btn.setAttribute('aria-pressed', String(active));
+      const countEl = btn.querySelector(`[data-react-count="${emoji}"]`);
+      if (countEl) countEl.textContent = String(count);
+    }
+  }
+
   function renderReader() {
     if (!wishReaderEl) return;
     wishReaderEl.textContent = '';
@@ -340,6 +361,7 @@ export function createTreeDecorator(root, scene, {
           ? wishError
           : 'แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย';
       wishReaderEl.append(p);
+      renderReactions(null);
       return;
     }
     const head = document.createElement('div');
@@ -359,6 +381,7 @@ export function createTreeDecorator(root, scene, {
     from.textContent = `จาก ${wish.name}${isOwnWish(wish) ? ' (ของฉัน)' : ''}`;
 
     wishReaderEl.append(head, msg, from);
+    renderReactions(wish);
   }
 
   function selectWish(userId, { burst = false } = {}) {
@@ -554,8 +577,14 @@ export function createTreeDecorator(root, scene, {
     wishError = '';
     renderWishes();
     try {
-      const rows = await community.fetchTreeWishes({ limit: 60 });
+      const [rows, rx] = await Promise.all([
+        community.fetchTreeWishes({ limit: 60 }),
+        typeof community.fetchWishReactions === 'function'
+          ? community.fetchWishReactions().catch(() => ({}))
+          : Promise.resolve({}),
+      ]);
       wishes = Array.isArray(rows) ? rows : [];
+      if (rx && typeof rx === 'object') reactionMap = rx;
     } catch {
       wishError = 'โหลดคำอวยพรไม่สำเร็จ ลองกดรีเฟรชอีกครั้งนะ';
     } finally {
@@ -583,6 +612,39 @@ export function createTreeDecorator(root, scene, {
 
   for (const tab of modeTabs) {
     tab.addEventListener('click', () => setMode(tab.dataset.treeMode));
+  }
+  for (const btn of wishReactBtns) {
+    btn.addEventListener('click', async () => {
+      if (!selectedWishId || !community || typeof community.toggleWishReaction !== 'function') return;
+      const wishId = selectedWishId;
+      const emoji = btn.dataset.wishReact;
+      const prev = reactionMap[wishId]
+        ? {
+          heart: reactionMap[wishId].heart || 0,
+          tree: reactionMap[wishId].tree || 0,
+          sparkle: reactionMap[wishId].sparkle || 0,
+          mine: { ...(reactionMap[wishId].mine || {}) },
+        }
+        : { heart: 0, tree: 0, sparkle: 0, mine: { heart: false, tree: false, sparkle: false } };
+      const next = { ...prev, mine: { ...prev.mine } };
+      const turningOn = !next.mine[emoji];
+      next.mine[emoji] = turningOn;
+      next[emoji] = Math.max(0, (Number(next[emoji]) || 0) + (turningOn ? 1 : -1));
+      reactionMap[wishId] = next;
+      const currentWish = wishes.find((w) => w.userId === wishId) || null;
+      renderReactions(currentWish);
+      if (turningOn) spawnSparklesForWish(wishId, 12);
+      try {
+        const res = await community.toggleWishReaction(wishId, emoji);
+        if (!res || !res.ok) {
+          reactionMap[wishId] = prev;
+          renderReactions(wishes.find((w) => w.userId === selectedWishId) || null);
+        }
+      } catch {
+        reactionMap[wishId] = prev;
+        renderReactions(wishes.find((w) => w.userId === selectedWishId) || null);
+      }
+    });
   }
   if (wishRefreshBtn) {
     wishRefreshBtn.addEventListener('click', () => refreshWishes());

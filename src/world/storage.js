@@ -6,8 +6,13 @@ import { WARDROBE } from './outfit.js';
 export const PROFILE_KEY = 'cw.v1.profile';
 const PROBE_KEY = 'cw.v1.probe';
 const SCHEMA_VERSION = 1;
-export const DEFAULT_NAME = 'Little Star';
+export const DEFAULT_NAMES = ['Little Star', 'Snowbell', 'Mochi', 'Cocoa', 'Pippin', 'Frosty'];
+export const DEFAULT_NAME = DEFAULT_NAMES[0];
 export const MAX_NAME_LENGTH = 16;
+
+export function pickDefaultName(random = Math.random) {
+  return DEFAULT_NAMES[Math.floor(random() * DEFAULT_NAMES.length)] || DEFAULT_NAME;
+}
 export const DEFAULT_BIO = 'Merry Christmas!';
 export const MAX_BIO_LENGTH = 40;
 
@@ -25,11 +30,11 @@ const LOOK_KEYS = Object.keys(ALLOWED_LOOK);
 
 // Normalize a nickname: trim outer whitespace, collapse control chars, cap at
 // MAX_NAME_LENGTH Unicode code points, fall back to DEFAULT_NAME when empty.
-export function sanitizeName(raw) {
-  if (typeof raw !== 'string') return DEFAULT_NAME;
+export function sanitizeName(raw, fallback = DEFAULT_NAME) {
+  if (typeof raw !== 'string') return fallback;
   const cleaned = raw.replace(/[\r\n\t]+/g, ' ').trim();
   const chars = Array.from(cleaned).slice(0, MAX_NAME_LENGTH).join('').trim();
-  return chars || DEFAULT_NAME;
+  return chars || fallback;
 }
 
 export function clampNameInput(raw) {
@@ -102,7 +107,7 @@ export function createPlayerStorage(defaultLook, store = null) {
   let canSave = probeStorage(backend);
   let state = {
     v: SCHEMA_VERSION,
-    name: DEFAULT_NAME,
+    name: pickDefaultName(),
     bio: DEFAULT_BIO,
     joined: null,
     look: { ...defaultLook },
@@ -156,13 +161,13 @@ export function createPlayerStorage(defaultLook, store = null) {
     get joinedText() { return formatThaiDate(state.joined || todayIso()); },
     get look() { return { ...state.look }; },
     completeOnboarding(rawName, currentLook) {
-      state.name = sanitizeName(rawName);
+      state.name = sanitizeName(rawName, pickDefaultName());
       if (currentLook) state.look = sanitizeLook(currentLook, state.look);
       state.onboarded = true;
       return persist();
     },
     setName(rawName) {
-      state.name = sanitizeName(rawName);
+      state.name = sanitizeName(rawName, state.name || DEFAULT_NAME);
       return persist();
     },
     setBio(rawBio) {

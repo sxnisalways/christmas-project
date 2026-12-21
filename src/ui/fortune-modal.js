@@ -2,6 +2,7 @@
 // shake animation, rarity badge, localStorage collection tracker (X / 30), and
 // 9:16 story card sharing.
 import { createModal } from './modal.js';
+import { fillCenteredText } from './canvas-text.js';
 import { PAL } from '../art/palette.js';
 import { decorateGiantTree } from '../art/trees.js';
 import { paintChibi } from '../art/characters.js';
@@ -133,16 +134,16 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   ctx.imageSmoothingEnabled = false;
 
   if (treeCanvas) {
-    // Ground contact shadow for tree
+    // Ground contact shadow for tree (slightly left inside the dome)
     ctx.fillStyle = 'rgba(42, 58, 118, 0.24)';
     ctx.beginPath();
-    ctx.ellipse(-10, 20, 20, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-10, 20, 19, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const th = 64;
+    const th = 62;
     const tw = Math.round(th * (treeCanvas.width / treeCanvas.height));
     const tx = Math.round(-10 - tw / 2);
-    const ty = Math.round(22 - th);
+    const ty = Math.round(21 - th);
     ctx.drawImage(treeCanvas, tx, ty, tw, th);
   } else {
     // Fallback miniature pixel Christmas tree inside globe
@@ -176,17 +177,17 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
     ctx.fillRect(ox - 5, -38, 10, 2);
   }
 
-  // Player avatar standing beside the tree on the right
+  // Player avatar standing clearly beside the tree on the right (~48% of tree height, unclipped)
   if (avatarCanvas) {
     ctx.fillStyle = 'rgba(42, 58, 118, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(21, 21, 8.5, 2.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(18, 21, 8.5, 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const ah = 33;
+    const ah = 30;
     const aw = Math.round(ah * (avatarCanvas.width / avatarCanvas.height));
-    const ax = Math.round(21 - aw / 2);
-    const ay = Math.round(23 - ah);
+    const ax = Math.round(18 - aw / 2);
+    const ay = Math.round(22 - ah);
     ctx.drawImage(avatarCanvas, ax, ay, aw, ah);
   }
 
@@ -262,16 +263,15 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   ctx.fillStyle = baseWood;
   ctx.fillRect(-46, 60, 92, 5);
 
-  // Golden plaque on base: "2027"
+  // Golden plaque on base: "2027" (left-aligned + measured center for iOS Safari)
   ctx.fillStyle = PAL.outline;
   ctx.fillRect(-22, 43, 44, 14);
   ctx.fillStyle = '#ffd35a';
   ctx.fillRect(-20, 45, 40, 10);
   ctx.fillStyle = '#241639';
   ctx.font = '800 9px ui-monospace, Menlo, monospace';
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('2027', 0, 50.5);
+  fillCenteredText(ctx, '2027', 0, 50.5, 36);
 
   ctx.restore();
 }
@@ -315,8 +315,9 @@ export function createFortuneModal(root, {
     } else {
       cachedTreeCanvas = null;
     }
-    if (scene && scene.player && scene.player.look) {
-      cachedAvatarCanvas = paintChibi(scene.player.look, 'stand');
+    if (scene && scene.player) {
+      cachedAvatarCanvas = (scene.player.frames && scene.player.frames.stand)
+        || (scene.player.look ? paintChibi(scene.player.look, 'stand') : null);
     } else {
       cachedAvatarCanvas = null;
     }
@@ -422,7 +423,12 @@ export function createFortuneModal(root, {
   if (shareBtn) {
     shareBtn.addEventListener('click', () => {
       if (currentFortune && onOpenShare) {
-        onOpenShare({ fortune: currentFortune });
+        refreshGlobeSprites();
+        onOpenShare({
+          fortune: currentFortune,
+          treeCanvas: cachedTreeCanvas,
+          avatarCanvas: cachedAvatarCanvas,
+        });
       }
     });
   }

@@ -7,8 +7,6 @@ import { PAL } from '../art/palette.js';
 import { createModal } from './modal.js';
 
 import { compressBoardPhoto } from '../net/community.js';
-import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
-import { MAX_BOARD_CAPTION, clampBoardCaption, sanitizeBoardCaption } from '../world/photos.js';
 
 const TITLE = 'Memory Board';
 
@@ -23,7 +21,7 @@ function paintTitle(canvas) {
   canvas.getContext('2d').drawImage(s.canvas, 0, 0);
 }
 
-function makeThumbCard(item, { asButton = true, lazy = false, showCaption = false } = {}) {
+function makeThumbCard(item, { asButton = true, lazy = false } = {}) {
   const el = document.createElement(asButton ? 'button' : 'div');
   if (asButton) el.type = 'button';
   el.className = 'mcard mcard-thumb board-card';
@@ -48,12 +46,6 @@ function makeThumbCard(item, { asButton = true, lazy = false, showCaption = fals
   dt.className = 'mcard-date';
   dt.textContent = item.dateText;
   cap.append(nm, dt);
-  if (showCaption && item.caption) {
-    const msg = document.createElement('span');
-    msg.className = 'mcard-msg';
-    msg.textContent = item.caption;
-    cap.append(msg);
-  }
 
   inner.append(frame, cap);
   el.append(inner);
@@ -81,9 +73,6 @@ export function createMemoryBoard(root, {
   const pickerTitle = pickerRoot ? pickerRoot.querySelector('#picker-title') : null;
   const pickerNote = pickerRoot ? pickerRoot.querySelector('.picker-note') : null;
   const pickerClose = pickerRoot ? pickerRoot.querySelector('[data-close]') : null;
-  const pickerCaptionBox = pickerRoot ? pickerRoot.querySelector('.picker-caption-box') : null;
-  const pickerCaptionInput = pickerRoot ? pickerRoot.querySelector('#board-caption-input') : null;
-  const pickerCaptionCount = pickerRoot ? pickerRoot.querySelector('.picker-caption-count') : null;
   let pickerPressed = null;
   let pickerMode = 'add';
   let pickerReplacingId = null;
@@ -93,29 +82,6 @@ export function createMemoryBoard(root, {
   let communityError = '';
   let syncSeq = 0;
 
-  function syncPickerCounter() {
-    if (!pickerCaptionInput) return '';
-    const clamped = clampBoardCaption(pickerCaptionInput.value);
-    if (pickerCaptionInput.value !== clamped) pickerCaptionInput.value = clamped;
-    if (pickerCaptionCount) {
-      pickerCaptionCount.textContent = `${Array.from(clamped).length}/${MAX_BOARD_CAPTION}`;
-    }
-    return clamped;
-  }
-
-  if (pickerCaptionInput) {
-    pickerCaptionInput.maxLength = MAX_BOARD_CAPTION;
-    pickerCaptionInput.addEventListener('input', () => {
-      syncPickerCounter();
-      if (pickerNote && pickerNote.classList.contains('error')) {
-        pickerNote.classList.remove('error');
-        pickerNote.textContent = pickerMode === 'replace'
-          ? 'แก้ไขข้อความแล้วแตะรูปที่ต้องการแทนที่ (แตะรูปเดิมเพื่อแก้ข้อความได้)'
-          : 'พิมพ์ข้อความ (ถ้าต้องการ) แล้วแตะรูปที่ต้องการเพิ่ม';
-      }
-    });
-  }
-
   function setSyncNote(text, isError = false) {
     if (!syncStatus) return;
     syncStatus.textContent = text;
@@ -123,7 +89,7 @@ export function createMemoryBoard(root, {
     syncStatus.classList.toggle('error', isError);
   }
 
-  async function syncPublish(photoId, caption = '') {
+  async function syncPublish(photoId) {
     if (!community || !community.isOnlineAvailable || !photos) return;
     const item = photos.get(photoId);
     if (!item) return;
@@ -138,7 +104,7 @@ export function createMemoryBoard(root, {
         width: prepared.width,
         height: prepared.height,
         takenDate: item.date,
-        caption: caption || item.caption || '',
+        caption: '',
       });
       if (seq !== syncSeq) return;
       if (!res || !res.ok) {
@@ -209,7 +175,7 @@ export function createMemoryBoard(root, {
       wrap.className = 'board-item community-board-item';
       wrap.dataset.communityUser = post.userId;
 
-      const card = makeThumbCard(post, { asButton: true, lazy: true, showCaption: true });
+      const card = makeThumbCard(post, { asButton: true, lazy: true });
       card.setAttribute('aria-label', `ดูรูปความทรงจำของ ${post.name} ${post.dateText}`);
       if (onViewCommunityPhoto) card.addEventListener('click', () => onViewCommunityPhoto(post));
 
@@ -247,18 +213,18 @@ export function createMemoryBoard(root, {
       const wrap = document.createElement('div');
       wrap.className = 'board-item';
 
-      const card = makeThumbCard(item, { asButton: true, showCaption: true });
+      const card = makeThumbCard(item, { asButton: true });
       card.setAttribute('aria-label', `ดูรูป ${item.name} ${item.dateText}`);
       if (onViewPhoto) card.addEventListener('click', () => onViewPhoto(item.id));
 
       const replaceBtn = document.createElement('button');
       replaceBtn.type = 'button';
       replaceBtn.className = 'board-replace';
-      replaceBtn.setAttribute('aria-label', `เปลี่ยนรูปหรือข้อความของ ${item.name} บนบอร์ด`);
+      replaceBtn.setAttribute('aria-label', `เปลี่ยนรูปของ ${item.name} บนบอร์ด`);
       replaceBtn.textContent = 'เปลี่ยนรูป';
       replaceBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        openPicker({ mode: 'replace', replaceId: item.id, initialCaption: item.caption || '' });
+        openPicker({ mode: 'replace', replaceId: item.id });
       });
 
       const removeBtn = document.createElement('button');
@@ -296,17 +262,15 @@ export function createMemoryBoard(root, {
     pickerGrid.textContent = '';
 
     if (all.length === 0) {
-      if (pickerCaptionBox) pickerCaptionBox.hidden = true;
       if (pickerNote) pickerNote.textContent = 'ยังไม่มีรูปในแกลเลอรี ลองกดปุ่มกล้องเพื่อถ่ายรูปก่อนนะ';
       return;
     }
 
     const isReplace = pickerMode === 'replace';
-    if (pickerCaptionBox) pickerCaptionBox.hidden = false;
     if (pickerNote) {
       pickerNote.textContent = isReplace
-        ? 'แก้ไขข้อความแล้วแตะรูปที่ต้องการแทนที่ (แตะรูปเดิมเพื่อแก้ข้อความได้)'
-        : 'พิมพ์ข้อความ (ถ้าต้องการ) แล้วแตะรูปที่ต้องการเพิ่ม';
+        ? 'แตะรูปที่ต้องการแทนที่'
+        : 'แตะรูปที่ต้องการเพิ่ม';
     }
     for (const item of all) {
       const already = photos.isOnBoard(item.id);
@@ -331,42 +295,29 @@ export function createMemoryBoard(root, {
           ? `แทนที่รูปบนบอร์ดด้วยรูป ${item.name}`
           : `เพิ่มรูป ${item.name} ขึ้นบอร์ด`);
         card.addEventListener('click', () => {
-          const caption = sanitizeBoardCaption(pickerCaptionInput ? pickerCaptionInput.value : '');
-          if (!checkTextSafety(caption).ok) {
-            if (pickerNote) {
-              pickerNote.classList.add('error');
-              pickerNote.textContent = UNSAFE_TEXT_NOTICE;
-            }
-            if (pickerCaptionInput) pickerCaptionInput.focus({ preventScroll: true });
-            return;
-          }
           if (isReplace) {
-            photos.replaceBoardPhoto(item.id, caption);
+            photos.replaceBoardPhoto(item.id, '');
           } else {
-            photos.addToBoard(item.id, caption);
+            photos.addToBoard(item.id, '');
           }
           if (onBoardChange) onBoardChange();
           closePicker();
           render();
-          syncPublish(item.id, caption);
+          syncPublish(item.id);
         });
       }
       pickerGrid.append(card);
     }
   }
 
-  function openPicker({ mode = 'add', replaceId = null, initialCaption = '' } = {}) {
+  function openPicker({ mode = 'add', replaceId = null } = {}) {
     if (!pickerRoot) return;
     pickerMode = mode === 'replace' ? 'replace' : 'add';
     pickerReplacingId = pickerMode === 'replace' ? replaceId : null;
     if (pickerTitle) {
       pickerTitle.textContent = pickerMode === 'replace' ? 'เปลี่ยนรูปบนบอร์ด' : 'เลือกรูปขึ้นบอร์ด';
     }
-    if (pickerCaptionInput) {
-      pickerCaptionInput.value = pickerMode === 'replace' ? clampBoardCaption(initialCaption) : '';
-    }
     if (pickerNote) pickerNote.classList.remove('error');
-    syncPickerCounter();
     renderPicker();
     pickerRoot.hidden = false;
     if (pickerClose) pickerClose.focus({ preventScroll: true });

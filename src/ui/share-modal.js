@@ -1,6 +1,7 @@
 // 9:16 IG Story Share Modal (Style 2): renders a crisp 720x1280 postcard
 // directly from the live village giant tree on Canvas (no external images).
 import { createModal } from './modal.js';
+import { fillCenteredText, wrapThaiText } from './canvas-text.js';
 import { createRng } from '../art/painter.js';
 import { decorateGiantTree } from '../art/trees.js';
 import { paintChibi } from '../art/characters.js';
@@ -52,61 +53,8 @@ function canvasToPngBlob(canvas) {
   });
 }
 
-const thaiSegmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-  ? new Intl.Segmenter('th', { granularity: 'word' })
-  : null;
-
 export function wrapTextLines(g, text, maxWidth, maxLines = 3) {
-  const clean = String(text || '').trim();
-  if (!clean) return [];
-  const tokens = thaiSegmenter
-    ? Array.from(thaiSegmenter.segment(clean), (s) => s.segment)
-    : clean.split(/(\s+)/);
-  const lines = [];
-  let line = '';
-  const pushCharWrap = (token) => {
-    let chunk = '';
-    for (const ch of Array.from(token)) {
-      const test = chunk + ch;
-      if (g.measureText(test).width > maxWidth && chunk) {
-        lines.push(chunk.trimEnd());
-        chunk = ch;
-        if (lines.length >= maxLines) return '';
-      } else {
-        chunk = test;
-      }
-    }
-    return chunk;
-  };
-  for (const tok of tokens) {
-    if (!tok) continue;
-    const isSpace = /^\s+$/.test(tok);
-    if (isSpace && !line) continue;
-    const test = line + tok;
-    if (g.measureText(test.trimEnd()).width <= maxWidth) {
-      line = test;
-      continue;
-    }
-    if (isSpace) {
-      if (line.trimEnd()) lines.push(line.trimEnd());
-      line = '';
-      if (lines.length >= maxLines) break;
-      continue;
-    }
-    if (line.trimEnd()) {
-      lines.push(line.trimEnd());
-      line = '';
-      if (lines.length >= maxLines) break;
-    }
-    if (g.measureText(tok).width > maxWidth) {
-      line = pushCharWrap(tok);
-      if (lines.length >= maxLines) break;
-    } else {
-      line = tok;
-    }
-  }
-  if (line.trimEnd() && lines.length < maxLines) lines.push(line.trimEnd());
-  return lines.slice(0, maxLines);
+  return wrapThaiText(g, text, maxWidth, maxLines);
 }
 
 function drawRoundedRect(g, x, y, w, h, r) {
@@ -210,9 +158,8 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   g.lineWidth = 1.5;
   g.strokeRect(36, 36, STORY_W - 72, STORY_H - 72);
 
-  // 6. Top glowing gold title
+  // 6. Top glowing gold title (Safari-safe centered text)
   g.save();
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '800 50px Georgia, "Times New Roman", serif';
   g.shadowColor = 'rgba(255, 211, 90, 0.75)';
@@ -222,7 +169,7 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   titleGrad.addColorStop(0.55, '#fff1b4');
   titleGrad.addColorStop(1, '#e8ae38');
   g.fillStyle = titleGrad;
-  g.fillText('Christmas Wonderland', STORY_W / 2, 126);
+  fillCenteredText(g, 'Christmas Wonderland', STORY_W / 2, 126, STORY_W - 96);
   g.restore();
 
   // Divider with centered 4-point star
@@ -310,40 +257,36 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   const displayMsg = wish && wish.message ? censorText(wish.message) : DEFAULT_INVITE;
   const recipient = wish && wish.recipient ? censorText(wish.recipient) : '';
 
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.direction = 'ltr';
   if (recipient) {
     g.font = '700 22px system-ui, -apple-system, sans-serif';
     g.fillStyle = '#8e2742';
-    g.fillText(`ถึง ${recipient}`, STORY_W / 2, cardY + 46);
+    fillCenteredText(g, `ถึง ${recipient}`, STORY_W / 2, cardY + 46, cardW - 60);
   }
   const msgLen = Array.from(displayMsg).length;
   const msgFontSize = msgLen <= 28 ? 32 : msgLen <= 64 ? 26 : 23;
   const lineGap = msgLen <= 28 ? 40 : msgLen <= 64 ? 34 : 31;
   g.font = `700 ${msgFontSize}px system-ui, -apple-system, sans-serif`;
   g.fillStyle = '#241639';
-  const msgLines = wrapTextLines(g, displayMsg, cardW - 60, 3);
+  const msgLines = wrapThaiText(g, displayMsg, cardW - 60, 3);
   const startMsgY = recipient
     ? cardY + 104 - ((msgLines.length - 1) * (lineGap / 2))
     : cardY + 96 - ((msgLines.length - 1) * (lineGap / 2));
   msgLines.forEach((line, idx) => {
-    g.fillText(line, STORY_W / 2, startMsgY + idx * lineGap);
+    fillCenteredText(g, line, STORY_W / 2, startMsgY + idx * lineGap, cardW - 60);
   });
 
   g.font = '700 20px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#5c4678';
-  g.fillText(`— ${displayName}`, STORY_W / 2, cardY + cardH - 34);
+  fillCenteredText(g, `— ${displayName}`, STORY_W / 2, cardY + cardH - 34, cardW - 60);
 
-  // 9. Bottom invite text (vector 4-point stars instead of emoji for iOS Safari centering)
+  // 9. Bottom invite text (vector 4-point stars + Safari-safe centering)
   const inviteText = 'แวะมาแขวนคำอวยพรด้วยกันนะ';
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.direction = 'ltr';
   g.font = '700 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#fff1b4';
-  g.fillText(inviteText, STORY_W / 2, 1084);
-  const inviteHalfW = g.measureText(inviteText).width / 2;
+  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1084, STORY_W - 140);
+  const inviteHalfW = inviteDrawW / 2;
   drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1084, 8, 2.5, '#ffd35a');
   drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1084, 8, 2.5, '#ffd35a');
 
@@ -362,12 +305,10 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   g.stroke();
   g.restore();
 
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.direction = 'ltr';
   g.font = '700 22px system-ui, -apple-system, sans-serif';
   g.fillStyle = 'rgba(255, 248, 230, 0.92)';
-  g.fillText('[ แปะสติกเกอร์ลิงก์ตรงนี้ ]', STORY_W / 2, stickY + stickH / 2 + 1);
+  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
 
   return targetCanvas;
 }
@@ -378,6 +319,8 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   scene = null,
   treeConfig = null,
   playerLook = null,
+  treeCanvas: providedTreeCanvas = null,
+  avatarCanvas: providedAvatarCanvas = null,
 } = {}) {
   targetCanvas.width = STORY_W;
   targetCanvas.height = STORY_H;
@@ -430,9 +373,8 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   g.lineWidth = 1.5;
   g.strokeRect(36, 36, STORY_W - 72, STORY_H - 72);
 
-  // 4. Title & subheader
+  // 4. Title & subheader (Safari-safe centered text)
   g.save();
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '800 46px Georgia, "Times New Roman", serif';
   g.shadowColor = 'rgba(255, 211, 90, 0.78)';
@@ -442,14 +384,13 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   titleGrad.addColorStop(0.55, '#fff1b4');
   titleGrad.addColorStop(1, '#e8ae38');
   g.fillStyle = titleGrad;
-  g.fillText('Christmas Wonderland', STORY_W / 2, 108);
+  fillCenteredText(g, 'Christmas Wonderland', STORY_W / 2, 108, STORY_W - 96);
   g.restore();
 
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '800 26px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#fff1b4';
-  g.fillText('คำทำนายลูกแก้วหิมะ ปี 2027', STORY_W / 2, 162);
+  fillCenteredText(g, 'คำทำนายลูกแก้วหิมะ ปี 2027', STORY_W / 2, 162, STORY_W - 100);
 
   // Divider
   g.strokeStyle = 'rgba(255, 211, 90, 0.72)';
@@ -463,11 +404,15 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   drawFourPointStar(g, STORY_W / 2, 196, 9, 2.8, '#ffd35a');
 
   // 5. Pixel Snow Globe with player's decorated tree + player avatar inside
-  const treeCanvas = scene && scene.treeBase
+  const treeCanvas = providedTreeCanvas || (scene && scene.treeBase
     ? decorateGiantTree(scene.treeBase, treeConfig || DEFAULT_TREE).image
-    : null;
-  const avatarLook = playerLook || (scene && scene.player ? scene.player.look : null);
-  const avatarCanvas = avatarLook ? paintChibi(avatarLook, 'stand') : null;
+    : null);
+  const avatarCanvas = providedAvatarCanvas
+    || (scene && scene.player && scene.player.frames && scene.player.frames.stand)
+    || (() => {
+      const look = playerLook || (scene && scene.player ? scene.player.look : null);
+      return look ? paintChibi(look, 'stand') : null;
+    })();
   drawPixelSnowGlobe(g, STORY_W / 2, 392, 2.35, {
     rarity: fortune ? fortune.rarity : 'COMMON',
     time: 0.4,
@@ -476,7 +421,7 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   });
 
   // 6. Rarity pill badge
-  const pillW = isSecret ? 250 : 210;
+  const pillW = isSecret ? 256 : 210;
   const pillH = 48;
   const pillX = Math.round((STORY_W - pillW) / 2);
   const pillY = 582;
@@ -486,11 +431,10 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   drawRoundedRect(g, pillX, pillY, pillW, pillH, 24);
   g.fill();
   g.stroke();
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '800 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = meta.text;
-  g.fillText(meta.label, STORY_W / 2, pillY + pillH / 2 + 1);
+  fillCenteredText(g, isSecret ? `★ ${meta.label}` : meta.label, STORY_W / 2, pillY + pillH / 2 + 1, pillW - 24);
 
   // 7. Cream parchment fortune card
   const cardX = 56;
@@ -517,56 +461,56 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   g.stroke();
   g.restore();
 
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.direction = 'ltr';
   g.font = '700 20px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#8e2742';
-  g.fillText('ฉายาปี 2026', STORY_W / 2, cardY + 46);
+  fillCenteredText(g, 'ฉายาปี 2026', STORY_W / 2, cardY + 46, cardW - 60);
 
   const titleText = fortune ? fortune.title : '';
   g.font = '800 28px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#241639';
-  const titleLines = wrapTextLines(g, titleText, cardW - 60, 2);
+  const titleLines = wrapThaiText(g, titleText, cardW - 60, 2);
   titleLines.forEach((line, idx) => {
-    g.fillText(line, STORY_W / 2, cardY + 86 + idx * 36);
+    fillCenteredText(g, line, STORY_W / 2, cardY + 86 + idx * 36, cardW - 60);
   });
 
   const predStartY = cardY + (titleLines.length > 1 ? 168 : 146);
   const predText = fortune ? fortune.prediction : '';
-  g.font = '600 23px system-ui, -apple-system, sans-serif';
+  g.font = '600 22px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#3a2c54';
-  const predLines = wrapTextLines(g, predText, cardW - 64, 5);
+  const predLines = wrapThaiText(g, predText, cardW - 68, 5);
   predLines.forEach((line, idx) => {
-    g.fillText(line, STORY_W / 2, predStartY + idx * 33);
+    fillCenteredText(g, line, STORY_W / 2, predStartY + idx * 31, cardW - 68);
   });
 
-  // Lucky item box
+  // Lucky item box (centered safely with maxWidth)
   const itemText = `ไอเทมนำโชค: ${fortune ? fortune.item : ''}`;
+  const itemBoxX = cardX + 34;
+  const itemBoxW = cardW - 68;
   g.fillStyle = isSecret ? '#fff0b3' : '#f2e6ff';
   g.strokeStyle = isSecret ? '#d9961f' : '#6a3fa8';
   g.lineWidth = 2.5;
-  drawRoundedRect(g, cardX + 34, cardY + cardH - 94, cardW - 68, 48, 12);
+  drawRoundedRect(g, itemBoxX, cardY + cardH - 94, itemBoxW, 48, 12);
   g.fill();
   g.stroke();
   g.font = '700 21px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#241639';
-  g.fillText(wrapTextLines(g, itemText, cardW - 96, 1)[0] || itemText, STORY_W / 2, cardY + cardH - 69);
+  const itemLine = wrapThaiText(g, itemText, itemBoxW - 28, 1)[0] || itemText;
+  fillCenteredText(g, itemLine, STORY_W / 2, cardY + cardH - 69, itemBoxW - 28);
 
   if (playerName) {
     g.font = '700 18px system-ui, -apple-system, sans-serif';
     g.fillStyle = '#6c568c';
-    g.fillText(`— ${censorText(playerName)}`, STORY_W / 2, cardY + cardH - 26);
+    fillCenteredText(g, `— ${censorText(playerName)}`, STORY_W / 2, cardY + cardH - 26, cardW - 60);
   }
 
-  // 8. Bottom invite & link sticker box
+  // 8. Bottom invite & link sticker box (Safari-safe centered text)
   const inviteText = 'มาเขย่าลูกแก้วทำนายปี 2027 กัน';
-  g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '700 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#fff1b4';
-  g.fillText(inviteText, STORY_W / 2, 1086);
-  const inviteHalfW = g.measureText(inviteText).width / 2;
+  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1086, STORY_W - 140);
+  const inviteHalfW = inviteDrawW / 2;
   drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1086, 8, 2.5, '#ffd35a');
   drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1086, 8, 2.5, '#ffd35a');
 
@@ -587,7 +531,7 @@ export function renderFortuneStoryCanvas(targetCanvas, {
 
   g.font = '700 22px system-ui, -apple-system, sans-serif';
   g.fillStyle = 'rgba(255, 248, 230, 0.94)';
-  g.fillText('[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1);
+  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
 
   return targetCanvas;
 }
@@ -612,6 +556,8 @@ export function createShareModal(root, {
   let currentMode = 'wish';
   let currentWish = null;
   let currentFortune = null;
+  let currentTreeCanvas = null;
+  let currentAvatarCanvas = null;
   let saving = false;
 
   const modal = createModal(root);
@@ -640,6 +586,8 @@ export function createShareModal(root, {
         scene,
         treeConfig: getTreeConfig ? getTreeConfig() : DEFAULT_TREE,
         playerLook: scene && scene.player ? scene.player.look : null,
+        treeCanvas: currentTreeCanvas,
+        avatarCanvas: currentAvatarCanvas,
       });
       return;
     }
@@ -760,10 +708,12 @@ export function createShareModal(root, {
   if (nativeBtn) nativeBtn.addEventListener('click', shareLinkNative);
   if (copyBtn) copyBtn.addEventListener('click', copyInviteLink);
 
-  function open({ wish = null, fortune = null, mode = null } = {}) {
+  function open({ wish = null, fortune = null, mode = null, treeCanvas = null, avatarCanvas = null } = {}) {
     currentMode = mode || (fortune ? 'fortune' : 'wish');
     currentWish = wish;
     currentFortune = fortune;
+    currentTreeCanvas = treeCanvas;
+    currentAvatarCanvas = avatarCanvas;
     setStatus('');
     redraw();
     modal.open();

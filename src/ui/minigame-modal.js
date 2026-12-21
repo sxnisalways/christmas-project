@@ -1,6 +1,7 @@
 // Ice Rink Gift Catch 30-second minigame (`#minigame-modal`) with independent
 // 60fps loop, touch/keyboard/button controls, Web Audio SFX, and Top 5 leaderboard.
 import { createModal } from './modal.js';
+import { fillCenteredText } from './canvas-text.js';
 import { paintChibi } from '../art/characters.js';
 import { PAL } from '../art/palette.js';
 
@@ -422,8 +423,7 @@ export function createMinigameModal(root, scene, { community = null, audio = nul
       }
     }
 
-    // Floating score popups
-    g.textAlign = 'center';
+    // Floating score popups (left-aligned + measured center for iOS Safari)
     g.textBaseline = 'middle';
     g.font = '800 16px system-ui, -apple-system, sans-serif';
     for (const p of popups) {
@@ -431,37 +431,40 @@ export function createMinigameModal(root, scene, { community = null, audio = nul
       g.save();
       g.globalAlpha = alpha;
       g.fillStyle = '#241639';
-      g.fillText(p.text, Math.round(p.x) + 1, Math.round(p.y) + 1);
+      fillCenteredText(g, p.text, p.x + 1, p.y + 1, 120);
       g.fillStyle = p.color;
-      g.fillText(p.text, Math.round(p.x), Math.round(p.y));
+      fillCenteredText(g, p.text, p.x, p.y, 120);
       g.restore();
     }
 
     // Overlay for idle / game over
     if (state !== 'playing') {
-      g.fillStyle = 'rgba(9, 13, 46, 0.56)';
-      g.fillRect(24, 128, GAME_W - 48, 124);
+      const boxX = 18;
+      const boxW = GAME_W - 36;
+      const maxTextW = boxW - 20;
+      g.fillStyle = 'rgba(9, 13, 46, 0.64)';
+      g.fillRect(boxX, 128, boxW, 124);
       g.strokeStyle = '#ffd35a';
       g.lineWidth = 3;
-      g.strokeRect(24, 128, GAME_W - 48, 124);
-      g.textAlign = 'center';
+      g.strokeRect(boxX, 128, boxW, 124);
+      g.textBaseline = 'middle';
       g.fillStyle = '#fff1b4';
       g.font = '800 20px system-ui, -apple-system, sans-serif';
       if (state === 'idle') {
-        g.fillText('รับของขวัญบนลานสเก็ต!', GAME_W / 2, 166);
+        fillCenteredText(g, 'รับของขวัญบนลานสเก็ต!', GAME_W / 2, 166, maxTextW);
         g.font = '700 13px system-ui, -apple-system, sans-serif';
         g.fillStyle = '#ffffff';
-        g.fillText('🎁 +10   ⭐ +30   ⚪ -1 ❤️', GAME_W / 2, 198);
+        fillCenteredText(g, '🎁 +10   ⭐ +30   ⚪ -1 ❤️', GAME_W / 2, 198, maxTextW);
         g.fillStyle = '#9ff5ff';
-        g.fillText('ลากนิ้ว กดปุ่ม ◀ ▶ หรือใช้ลูกศร ← →', GAME_W / 2, 226);
+        fillCenteredText(g, 'ลากนิ้ว กดปุ่ม ◀ ▶ หรือใช้ลูกศร ← →', GAME_W / 2, 226, maxTextW);
       } else {
-        g.fillText(`จบเกม! คะแนน: ${score}`, GAME_W / 2, 170);
+        fillCenteredText(g, `จบเกม! คะแนน: ${score}`, GAME_W / 2, 170, maxTextW);
         g.font = '700 15px system-ui, -apple-system, sans-serif';
         g.fillStyle = lastWasNewBest ? '#ffd35a' : '#e8f0ff';
-        g.fillText(lastWasNewBest ? 'สถิติใหม่! 🎉' : `สถิติสูงสุดของฉัน: ${myBest}`, GAME_W / 2, 206);
+        fillCenteredText(g, lastWasNewBest ? 'สถิติใหม่! 🎉' : `สถิติสูงสุดของฉัน: ${myBest}`, GAME_W / 2, 206, maxTextW);
         g.font = '600 13px system-ui, -apple-system, sans-serif';
         g.fillStyle = '#9ff5ff';
-        g.fillText('กด "เล่นใหม่" เพื่อท้าสถิติต่อ!', GAME_W / 2, 232);
+        fillCenteredText(g, 'กด "เล่นใหม่" เพื่อท้าสถิติต่อ!', GAME_W / 2, 232, maxTextW);
       }
     }
   }

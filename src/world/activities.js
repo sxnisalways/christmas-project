@@ -12,8 +12,6 @@ const rinkPos = ref(RINK.x, RINK.y);
 export const ACTIVITIES = [
   { id: 'tree', title: 'ต้นคริสต์มาส', view: true, visit: true, objects: ['giant-tree'],
     badge: { on: 'giant-tree', dx: 40, dy: 96 } },
-  { id: 'snowman', title: 'ตุ๊กตาหิมะ', view: true, visit: true, objects: ['snowman'],
-    badge: { on: 'snowman', dx: 0, dy: -9 } },
   { id: 'board', title: 'บอร์ดความทรงจำ', visit: true, objects: ['memory-board'],
     badge: { on: 'memory-board', dx: 0, dy: 10 } },
   { id: 'fortune', title: 'ซุ้มลูกแก้วทำนาย 2027', objects: ['gift-stall'],

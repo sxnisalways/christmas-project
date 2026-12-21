@@ -449,8 +449,8 @@ function start() {
     scene,
     getTreeConfig: () => treeStorage.config,
     audio,
-    onOpenShare({ fortune }) {
-      shareModal.open({ fortune, mode: 'fortune' });
+    onOpenShare({ fortune, treeCanvas, avatarCanvas }) {
+      shareModal.open({ fortune, treeCanvas, avatarCanvas, mode: 'fortune' });
     },
     onDrawn() {
       if (guide) guide.reactToActivity('fortune');
@@ -479,7 +479,6 @@ function start() {
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
-    snowman: () => snowmanBuilder.open(),
     board: memoryBoard.open,
     fortune: () => fortuneModal.open(),
     rink: () => minigameModal.open(),

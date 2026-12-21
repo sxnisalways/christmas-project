@@ -104,9 +104,8 @@ export function createGallery({
     viewerName.textContent = item.name;
     viewerDate.textContent = item.dateText;
     if (viewerMsg) {
-      const text = item.caption || '';
-      viewerMsg.textContent = text;
-      viewerMsg.hidden = !text;
+      viewerMsg.textContent = '';
+      viewerMsg.hidden = true;
     }
     if (viewerSaveBtn) {
       viewerSaveBtn.hidden = false;
@@ -126,9 +125,8 @@ export function createGallery({
     viewerName.textContent = post.name || '';
     viewerDate.textContent = post.dateText || '';
     if (viewerMsg) {
-      const text = post.caption || '';
-      viewerMsg.textContent = text;
-      viewerMsg.hidden = !text;
+      viewerMsg.textContent = '';
+      viewerMsg.hidden = true;
     }
     if (viewerSaveBtn) viewerSaveBtn.hidden = true;
     if (viewerDeleteBtn) viewerDeleteBtn.hidden = true;

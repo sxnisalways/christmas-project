@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.14.0">
+  <link rel="stylesheet" href="styles/main.css?v=0.14.1">
 </head>
 <body>
   <main id="stage">
@@ -80,12 +80,84 @@
 
   <div id="title-curtain" lang="th" role="dialog" aria-modal="true" aria-labelledby="title-curtain-heading">
     <div class="title-vignette" aria-hidden="true"></div>
-    <div class="title-panel">
-      <h1 id="title-curtain-heading" class="title-heading">Christmas Wonderland</h1>
-      <p class="title-tagline">แวะมาเดินเล่น แขวนคำอวยพร และเก็บภาพความทรงจำ</p>
-      <p class="title-stats" data-title-wishes hidden></p>
-      <div class="title-actions">
-        <button type="button" class="dialog-btn gold title-enter-btn" data-title-enter>เข้าสู่หมู่บ้าน ✨</button>
+    <div class="title-frame" aria-hidden="true">
+      <svg class="title-garland" viewBox="0 0 800 92" preserveAspectRatio="xMidYMin slice">
+        <path d="M0,14 Q200,56 400,24 Q600,56 800,14" fill="none" stroke="rgba(255,211,90,0.62)" stroke-width="1.6"/>
+        <path d="M0,14 Q200,56 400,24 Q600,56 800,14" fill="none" stroke="rgba(20,16,38,0.6)" stroke-width="0.6" transform="translate(0,1.6)"/>
+        <line x1="76" y1="27" x2="76" y2="54" stroke="rgba(255,211,90,0.55)" stroke-width="1.1"/>
+        <line x1="724" y1="27" x2="724" y2="54" stroke="rgba(255,211,90,0.55)" stroke-width="1.1"/>
+        <path class="title-hang-star" d="M76,50 L78.8,56.8 L86,59.5 L78.8,62.2 L76,69 L73.2,62.2 L66,59.5 L73.2,56.8 Z" fill="#fff1b4"/>
+        <path class="title-hang-star alt" d="M724,50 L726.8,56.8 L734,59.5 L726.8,62.2 L724,69 L721.2,62.2 L714,59.5 L721.2,56.8 Z" fill="#fff1b4"/>
+        <circle class="title-bulb b1" cx="42" cy="22" r="3.2" fill="#ffd97a"/>
+        <circle class="title-bulb b2" cx="122" cy="34" r="3.4" fill="#fff3c4"/>
+        <circle class="title-bulb b3" cx="204" cy="40" r="3.6" fill="#ffd35a"/>
+        <circle class="title-bulb b1" cx="296" cy="35" r="3.2" fill="#ffe6a0"/>
+        <circle class="title-bulb b2" cx="400" cy="24" r="3.8" fill="#fff8d6"/>
+        <circle class="title-bulb b3" cx="504" cy="35" r="3.2" fill="#ffe6a0"/>
+        <circle class="title-bulb b1" cx="596" cy="40" r="3.6" fill="#ffd35a"/>
+        <circle class="title-bulb b2" cx="678" cy="34" r="3.4" fill="#fff3c4"/>
+        <circle class="title-bulb b3" cx="758" cy="22" r="3.2" fill="#ffd97a"/>
+      </svg>
+      <svg class="title-corner tl" viewBox="0 0 44 44" fill="none">
+        <path d="M2,38 V10 C2,5.6 5.6,2 10,2 H38" stroke="#ffd35a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7,30 V13 C7,9.7 9.7,7 13,7 H30" stroke="rgba(255,241,180,0.7)" stroke-width="1.2"/>
+        <circle cx="10" cy="10" r="2.2" fill="#fff1b4"/>
+        <path d="M16,16 C12,16 11,12 14,11 C17,10 18,14 14,16" stroke="#ffd35a" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <svg class="title-corner tr" viewBox="0 0 44 44" fill="none">
+        <path d="M2,38 V10 C2,5.6 5.6,2 10,2 H38" stroke="#ffd35a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7,30 V13 C7,9.7 9.7,7 13,7 H30" stroke="rgba(255,241,180,0.7)" stroke-width="1.2"/>
+        <circle cx="10" cy="10" r="2.2" fill="#fff1b4"/>
+        <path d="M16,16 C12,16 11,12 14,11 C17,10 18,14 14,16" stroke="#ffd35a" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <svg class="title-corner bl" viewBox="0 0 44 44" fill="none">
+        <path d="M2,38 V10 C2,5.6 5.6,2 10,2 H38" stroke="#ffd35a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7,30 V13 C7,9.7 9.7,7 13,7 H30" stroke="rgba(255,241,180,0.7)" stroke-width="1.2"/>
+        <circle cx="10" cy="10" r="2.2" fill="#fff1b4"/>
+        <path d="M16,16 C12,16 11,12 14,11 C17,10 18,14 14,16" stroke="#ffd35a" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <svg class="title-corner br" viewBox="0 0 44 44" fill="none">
+        <path d="M2,38 V10 C2,5.6 5.6,2 10,2 H38" stroke="#ffd35a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7,30 V13 C7,9.7 9.7,7 13,7 H30" stroke="rgba(255,241,180,0.7)" stroke-width="1.2"/>
+        <circle cx="10" cy="10" r="2.2" fill="#fff1b4"/>
+        <path d="M16,16 C12,16 11,12 14,11 C17,10 18,14 14,16" stroke="#ffd35a" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="title-content">
+      <header class="title-top">
+        <div class="title-heading-row">
+          <svg class="title-flourish" viewBox="0 0 36 18" aria-hidden="true">
+            <path d="M34,9 H12 M12,9 C8,9 6,4 10,3 C13,2 14,6 11,8 M12,9 C8,9 6,14 10,15 C13,16 14,12 11,10" fill="none" stroke="#ffd35a" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="4" cy="9" r="1.8" fill="#fff1b4"/>
+          </svg>
+          <h1 id="title-curtain-heading" class="title-heading">Christmas Wonderland</h1>
+          <svg class="title-flourish right" viewBox="0 0 36 18" aria-hidden="true">
+            <path d="M34,9 H12 M12,9 C8,9 6,4 10,3 C13,2 14,6 11,8 M12,9 C8,9 6,14 10,15 C13,16 14,12 11,10" fill="none" stroke="#ffd35a" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="4" cy="9" r="1.8" fill="#fff1b4"/>
+          </svg>
+        </div>
+        <div class="title-divider" aria-hidden="true">
+          <span class="title-divider-line"></span>
+          <svg class="title-divider-star" viewBox="0 0 18 18">
+            <path d="M9,1 L11.2,6.8 L17,9 L11.2,11.2 L9,17 L6.8,11.2 L1,9 L6.8,6.8 Z" fill="#ffd35a"/>
+            <circle cx="9" cy="9" r="1.8" fill="#fff8e6"/>
+          </svg>
+          <span class="title-divider-line"></span>
+        </div>
+        <p class="title-tagline">แวะมาเดินเล่น แขวนคำอวยพร และเก็บภาพความทรงจำ</p>
+      </header>
+      <div class="title-middle" aria-hidden="true"></div>
+      <div class="title-bottom">
+        <p class="title-stats" data-title-wishes hidden></p>
+        <div class="title-enter-wrap">
+          <svg class="title-spark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8,1 L9.8,6.2 L15,8 L9.8,9.8 L8,15 L6.2,9.8 L1,8 L6.2,6.2 Z" fill="#ffd35a"/>
+          </svg>
+          <button type="button" class="dialog-btn gold title-enter-btn" data-title-enter>เข้าสู่หมู่บ้าน</button>
+          <svg class="title-spark alt" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8,1 L9.8,6.2 L15,8 L9.8,9.8 L8,15 L6.2,9.8 L1,8 L6.2,6.2 Z" fill="#ffd35a"/>
+          </svg>
+        </div>
         <button type="button" class="title-mute-btn" data-title-muted>เข้าแบบปิดเสียง</button>
       </div>
     </div>
@@ -452,6 +524,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.14.0"></script>
+  <script type="module" src="src/main.js?v=0.14.1"></script>
 </body>
 </html>

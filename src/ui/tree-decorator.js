@@ -13,6 +13,7 @@ import {
   sanitizeWishMessage,
   sanitizeWishOrnament,
 } from '../net/community.js';
+import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
 
 const MARGIN = 6;
 
@@ -40,7 +41,7 @@ const BRANCH_SLOTS = [
 const ornamentIconCache = new Map();
 
 // Crisp 18x18 pixel-art icons used on the Wish Tree stage, Gift Tag reader, and selector.
-function paintWishOrnamentIcon(ornamentId) {
+export function paintWishOrnamentIcon(ornamentId) {
   const id = ORNAMENT_MAP.has(ornamentId) ? ornamentId : 'star';
   if (ornamentIconCache.has(id)) return ornamentIconCache.get(id);
 
@@ -180,6 +181,7 @@ export function createTreeDecorator(root, scene, {
   community = null,
   getPlayerName = null,
   onWishPosted = null,
+  onOpenShare = null,
 } = {}) {
   const modeTabs = Array.from(root.querySelectorAll('[data-tree-mode]'));
   const wishPanels = Array.from(root.querySelectorAll('[data-tree-panel="wish"]'));
@@ -193,6 +195,7 @@ export function createTreeDecorator(root, scene, {
   const wishOverflowEl = root.querySelector('[data-wish-overflow]');
   const wishRandomBtn = root.querySelector('[data-wish-random]');
   const wishRefreshBtn = root.querySelector('[data-wish-refresh]');
+  const wishShareBtn = root.querySelector('[data-wish-share]');
   const wishReaderEl = root.querySelector('[data-wish-reader]');
   const wishGridEl = root.querySelector('[data-wish-grid]');
   const wishToggleBtn = root.querySelector('[data-wish-toggle]');
@@ -584,6 +587,13 @@ export function createTreeDecorator(root, scene, {
   if (wishRefreshBtn) {
     wishRefreshBtn.addEventListener('click', () => refreshWishes());
   }
+  if (wishShareBtn) {
+    wishShareBtn.addEventListener('click', () => {
+      if (onOpenShare) {
+        onOpenShare({ wish: wishes.find(isOwnWish) || null, wishCount: wishes.length });
+      }
+    });
+  }
   if (wishRandomBtn) {
     wishRandomBtn.addEventListener('click', () => {
       if (!wishes.length) return;
@@ -622,6 +632,10 @@ export function createTreeDecorator(root, scene, {
       if (!message) {
         setWishStatus('กรุณาพิมพ์คำอวยพรก่อนแขวนนะ', true);
         if (wishMessageInput) wishMessageInput.focus({ preventScroll: true });
+        return;
+      }
+      if (!checkTextSafety(recipient).ok || !checkTextSafety(message).ok) {
+        setWishStatus(UNSAFE_TEXT_NOTICE, true);
         return;
       }
       savingWish = true;

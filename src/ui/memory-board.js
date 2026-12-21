@@ -7,6 +7,7 @@ import { PAL } from '../art/palette.js';
 import { createModal } from './modal.js';
 
 import { compressBoardPhoto } from '../net/community.js';
+import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
 import { MAX_BOARD_CAPTION, clampBoardCaption, sanitizeBoardCaption } from '../world/photos.js';
 
 const TITLE = 'Memory Board';
@@ -104,7 +105,15 @@ export function createMemoryBoard(root, {
 
   if (pickerCaptionInput) {
     pickerCaptionInput.maxLength = MAX_BOARD_CAPTION;
-    pickerCaptionInput.addEventListener('input', syncPickerCounter);
+    pickerCaptionInput.addEventListener('input', () => {
+      syncPickerCounter();
+      if (pickerNote && pickerNote.classList.contains('error')) {
+        pickerNote.classList.remove('error');
+        pickerNote.textContent = pickerMode === 'replace'
+          ? 'แก้ไขข้อความแล้วแตะรูปที่ต้องการแทนที่ (แตะรูปเดิมเพื่อแก้ข้อความได้)'
+          : 'พิมพ์ข้อความ (ถ้าต้องการ) แล้วแตะรูปที่ต้องการเพิ่ม';
+      }
+    });
   }
 
   function setSyncNote(text, isError = false) {
@@ -323,6 +332,14 @@ export function createMemoryBoard(root, {
           : `เพิ่มรูป ${item.name} ขึ้นบอร์ด`);
         card.addEventListener('click', () => {
           const caption = sanitizeBoardCaption(pickerCaptionInput ? pickerCaptionInput.value : '');
+          if (!checkTextSafety(caption).ok) {
+            if (pickerNote) {
+              pickerNote.classList.add('error');
+              pickerNote.textContent = UNSAFE_TEXT_NOTICE;
+            }
+            if (pickerCaptionInput) pickerCaptionInput.focus({ preventScroll: true });
+            return;
+          }
           if (isReplace) {
             photos.replaceBoardPhoto(item.id, caption);
           } else {
@@ -348,6 +365,7 @@ export function createMemoryBoard(root, {
     if (pickerCaptionInput) {
       pickerCaptionInput.value = pickerMode === 'replace' ? clampBoardCaption(initialCaption) : '';
     }
+    if (pickerNote) pickerNote.classList.remove('error');
     syncPickerCounter();
     renderPicker();
     pickerRoot.hidden = false;

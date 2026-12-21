@@ -5,6 +5,7 @@
 //   - 'mock':     local test mode (?mock=1 or enableMock()) for verifying Visitors & Board
 import { formatThaiDate, sanitizeBio, sanitizeLook, sanitizeName, todayIso } from '../world/storage.js';
 import { sanitizeBoardCaption } from '../world/photos.js';
+import { censorText } from './profanity.js';
 import { isBackendConfigured, resolveBackendConfig } from './config.js';
 import { createSupabaseClient } from './supabase-client.js';
 
@@ -92,10 +93,10 @@ const MOCK_TREE_WISHES = [
 function normalizeWishRow(row) {
   return {
     userId: String(row.user_id || row.userId || ''),
-    name: sanitizeName(row.nickname || row.name),
+    name: censorText(sanitizeName(row.nickname || row.name)),
     ornament: sanitizeWishOrnament(row.ornament),
-    recipient: sanitizeWishRecipient(row.recipient),
-    message: sanitizeWishMessage(row.message),
+    recipient: censorText(sanitizeWishRecipient(row.recipient)),
+    message: censorText(sanitizeWishMessage(row.message)),
     updatedAt: typeof row.updated_at === 'string'
       ? row.updated_at
       : (typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString()),
@@ -243,8 +244,8 @@ function normalizePlayerRow(row, defaultLook) {
   const fresh = Number.isFinite(seenMs) ? (Date.now() - seenMs) <= ONLINE_WINDOW_MS : true;
   return {
     id: String(row.user_id),
-    name: sanitizeName(row.nickname),
-    bio: sanitizeBio(row.bio),
+    name: censorText(sanitizeName(row.nickname)),
+    bio: censorText(sanitizeBio(row.bio)),
     look: sanitizeLook(row.look, defaultLook),
     joined,
     joinedText: formatThaiDate(joined),
@@ -261,13 +262,13 @@ function normalizeBoardRow(row) {
     : todayIso();
   return {
     userId: String(row.user_id),
-    name: sanitizeName(row.nickname),
+    name: censorText(sanitizeName(row.nickname)),
     photoUrl: typeof row.photo_url === 'string' ? row.photo_url : '',
     width: Number(row.width) || 640,
     height: Number(row.height) || 480,
     date: taken,
     dateText: formatThaiDate(taken),
-    caption: sanitizeBoardCaption(row.caption),
+    caption: censorText(sanitizeBoardCaption(row.caption)),
   };
 }
 

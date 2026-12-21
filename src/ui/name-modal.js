@@ -8,6 +8,7 @@ import {
   MAX_BIO_LENGTH,
   MAX_NAME_LENGTH,
 } from '../world/storage.js';
+import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
 
 export function createNameModal(root) {
   const title = root.querySelector('#name-title');
@@ -24,6 +25,7 @@ export function createNameModal(root) {
   let onCancel = null;
   let pressed = null;
   let returnFocus = null;
+  let defaultHint = '';
 
   function syncCount() {
     const isBio = mode === 'bio';
@@ -31,6 +33,13 @@ export function createNameModal(root) {
     const clamped = isBio ? clampBioInput(input.value) : clampNameInput(input.value);
     if (clamped !== input.value) input.value = clamped;
     count.textContent = `${Array.from(input.value).length}/${maxLen}`;
+  }
+
+  function clearSafetyError() {
+    if (hint.classList.contains('error')) {
+      hint.classList.remove('error');
+      hint.textContent = defaultHint;
+    }
   }
 
   function close() {
@@ -46,6 +55,13 @@ export function createNameModal(root) {
 
   function finishSubmit() {
     const value = input.value;
+    const check = checkTextSafety(value);
+    if (!check.ok) {
+      hint.classList.add('error');
+      hint.textContent = UNSAFE_TEXT_NOTICE;
+      input.focus({ preventScroll: true });
+      return;
+    }
     const cb = onSubmit;
     close();
     if (cb) cb(value);
@@ -57,7 +73,10 @@ export function createNameModal(root) {
     if (cb) cb();
   }
 
-  input.addEventListener('input', syncCount);
+  input.addEventListener('input', () => {
+    clearSafetyError();
+    syncCount();
+  });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     finishSubmit();
@@ -130,6 +149,8 @@ export function createNameModal(root) {
       input.placeholder = DEFAULT_NAME;
       input.value = clampNameInput(options.initial || '');
     }
+    defaultHint = hint.textContent;
+    hint.classList.remove('error');
     syncCount();
 
     root.hidden = false;

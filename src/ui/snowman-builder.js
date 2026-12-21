@@ -11,6 +11,7 @@ import {
   MAX_SNOWMAN_NAME,
   SNOWMAN_CATEGORIES,
 } from '../world/decorations.js';
+import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
 
 const MARGIN = 6;
 const W = 66 + MARGIN * 2;
@@ -38,6 +39,13 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
   const textBox = root.querySelector('.snowman-text-panel');
   const nameInput = textBox.querySelector('[data-snowman-name]');
   const msgInput = textBox.querySelector('[data-snowman-msg]');
+  let safetyNote = textBox.querySelector('.snowman-safety-note');
+  if (!safetyNote) {
+    safetyNote = document.createElement('p');
+    safetyNote.className = 'snowman-safety-note';
+    safetyNote.hidden = true;
+    textBox.append(safetyNote);
+  }
   const resetBtn = root.querySelector('[data-snowman-reset]');
   const saveBtn = root.querySelector('[data-snowman-save]');
 
@@ -141,11 +149,13 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
   nameInput.addEventListener('input', () => {
     draft.name = Array.from(nameInput.value).slice(0, MAX_SNOWMAN_NAME).join('');
     if (nameInput.value !== draft.name) nameInput.value = draft.name;
+    safetyNote.hidden = true;
     syncPlaque();
   });
   msgInput.addEventListener('input', () => {
     draft.message = Array.from(msgInput.value).slice(0, MAX_SNOWMAN_MESSAGE).join('');
     if (msgInput.value !== draft.message) msgInput.value = draft.message;
+    safetyNote.hidden = true;
     syncPlaque();
   });
 
@@ -176,6 +186,13 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
   }
 
   saveBtn.addEventListener('click', () => {
+    if (!checkTextSafety(draft.name).ok || !checkTextSafety(draft.message).ok) {
+      currentTab = 'text';
+      renderPanel();
+      safetyNote.textContent = UNSAFE_TEXT_NOTICE;
+      safetyNote.hidden = false;
+      return;
+    }
     const finalData = {
       name: draft.name,
       message: draft.message,
@@ -192,6 +209,7 @@ export function createSnowmanBuilder(root, { getData, onSave } = {}) {
     draft = saved
       ? { name: saved.name, message: saved.message, parts: { ...saved.parts } }
       : { name: DEFAULT_SNOWMAN_NAME, message: '', parts: { ...DEFAULT_SNOWMAN_PARTS } };
+    safetyNote.hidden = true;
     draw();
     syncPlaque();
     renderPanel();

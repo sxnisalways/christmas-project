@@ -27,6 +27,7 @@ import { createNameModal, createNoticeModal } from './ui/name-modal.js';
 import { createPhotoMode } from './ui/photo-mode.js';
 import { createGallery } from './ui/gallery.js';
 import { createTreeDecorator } from './ui/tree-decorator.js';
+import { createShareModal } from './ui/share-modal.js';
 import { createSnowmanBuilder } from './ui/snowman-builder.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
@@ -266,12 +267,22 @@ function start() {
   });
   const closeup = createCloseup(document.getElementById('closeup'), { still: calm });
 
+  const shareModal = createShareModal(document.getElementById('share-modal'), {
+    scene,
+    getTreeConfig: () => treeStorage.config,
+    getPlayerName: () => storage.name,
+    fallbackRoot: document.getElementById('save-fallback'),
+  });
+
   let hotspots = null;
   const treeDecorator = createTreeDecorator(document.getElementById('tree-modal'), scene, {
     still: calm,
     community,
     getPlayerName: () => storage.name,
     getConfig: () => treeStorage.config,
+    onOpenShare({ wish }) {
+      shareModal.open({ wish });
+    },
     onWishPosted() {
       scene.pip.celebrate();
       audio.play('chime');
@@ -418,7 +429,7 @@ function start() {
 
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
-    || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
+    || shareModal.isOpen || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
     || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
@@ -729,7 +740,7 @@ function start() {
 
   // Handle for debugging and for tests.
   window.wonderland = {
-    camera, scene, memoryBoard, bedroom, closeup, treeDecorator, snowmanBuilder, profileCard,
+    camera, scene, memoryBoard, bedroom, closeup, treeDecorator, shareModal, snowmanBuilder, profileCard,
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,

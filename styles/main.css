@@ -2583,3 +2583,133 @@ html, body {
   .title-bottom { gap: 7px; }
   .title-enter-btn { min-height: 42px; font-size: 15.5px; }
 }
+
+/* 9:16 IG Story Share Modal & text-safety error styles */
+#share-modal { z-index: 14; }
+.share-window {
+  max-width: 680px;
+  height: auto;
+  max-height: min(92vh, 660px);
+}
+.share-window header h2 {
+  align-items: center;
+  font: 700 18px/1.3 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.share-body {
+  display: grid;
+  grid-template-columns: minmax(210px, 46%) minmax(0, 54%);
+  gap: 16px;
+  align-items: center;
+  margin-top: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.share-preview-col {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+}
+.share-preview-canvas {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  aspect-ratio: 9 / 16;
+  height: auto;
+  border: 3px solid #241639;
+  box-shadow: 0 0 0 2px #ffd35a, 0 6px 18px rgba(6, 10, 34, 0.55);
+  background: #090d2a;
+}
+.share-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.share-steps {
+  margin: 0 0 4px;
+  padding: 10px 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 700 14px/1.4 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: rgba(14, 20, 44, 0.78);
+  border: 2px solid rgba(255, 211, 90, 0.65);
+}
+.memory-window .share-btn-gold {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  font: 800 15px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: linear-gradient(180deg, #ffe999 0%, #ffd35a 65%, #e2a52d 100%);
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fff8d6, 0 3px 0 #241639;
+  cursor: pointer;
+}
+.memory-window .share-btn-navy {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: #141958;
+  border: 3px solid #ffd35a;
+  box-shadow: 0 3px 0 #090d2a;
+  cursor: pointer;
+}
+.memory-window .share-btn-cream {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  font: 700 14.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #f6efe4;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fffdf5, 0 3px 0 #241639;
+  cursor: pointer;
+}
+.memory-window .share-btn-gold:disabled { opacity: 0.6; cursor: default; }
+.share-status {
+  margin: 2px 0 0;
+  font: 700 13px/1.35 system-ui, -apple-system, sans-serif;
+  color: #9ff5ff;
+  text-align: center;
+  word-break: break-word;
+}
+.share-status.error { color: #ff9aa6; }
+
+.memory-window .wish-tool-btn.wish-share-btn {
+  margin-right: auto;
+  color: #241639;
+  background: #ffd35a;
+  border: 2px solid #241639;
+  box-shadow: inset 0 0 0 1px #fff1b4, 0 2px 0 #241639;
+}
+
+.name-hint.error,
+.picker-note.error,
+.snowman-safety-note {
+  color: #c62839;
+  font-weight: 700;
+}
+.picker-note.error { color: #ff9aa6; }
+.snowman-safety-note {
+  margin: 4px 0 0;
+  font: 700 12.5px/1.35 system-ui, -apple-system, sans-serif;
+  color: #ff9aa6;
+  text-align: left;
+}
+
+@media (max-width: 639px) {
+  .share-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .share-preview-canvas {
+    max-width: 195px;
+  }
+}

@@ -240,7 +240,14 @@ function start() {
   let hotspots = null;
   const treeDecorator = createTreeDecorator(document.getElementById('tree-modal'), scene, {
     still: calm,
+    community,
+    getPlayerName: () => storage.name,
     getConfig: () => treeStorage.config,
+    onWishPosted() {
+      scene.pip.celebrate();
+      audio.play('chime');
+      if (guide) guide.reactToActivity('tree');
+    },
     onSave(nextConfig) {
       const saved = treeStorage.save(nextConfig);
       scene.setTreeDecoration(treeStorage.config);
@@ -295,7 +302,11 @@ function start() {
     controls,
     captureFrame: () => {
       audio.play('shutter');
-      return renderer.capture(scene, effects, lastTime, { eventState: events.state });
+      return renderer.capture(scene, effects, lastTime, {
+        eventState: events.state,
+        showNames: photoMode.showNames,
+        playerName: storage.name,
+      });
     },
     getPlayerName: () => storage.name,
     photos,
@@ -577,8 +588,10 @@ function start() {
     effects.snow.update(dt, storm);
     renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
     visitorPanel.syncLabels({
-      hidden: photoMode.isActive || windowOpen(),
+      hidden: windowOpen() || (photoMode.isActive && !photoMode.showNames),
+      interactive: !photoMode.isActive,
       project: (v) => around(v, 11, 41, 0),
+      self: photoMode.isActive && photoMode.showNames ? { actor: scene.player, name: storage.name } : null,
     });
     encounters.syncBubbles({
       hidden: photoMode.isActive || windowOpen(),

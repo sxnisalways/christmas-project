@@ -17,6 +17,7 @@ export function createPhotoMode({
 }) {
   const exitBtn = hudRoot.querySelector('[data-photo-exit]');
   const shutterBtn = hudRoot.querySelector('[data-photo-shutter]');
+  const namesBtn = hudRoot.querySelector('[data-photo-names]');
 
   const previewImg = previewRoot.querySelector('.mcard-photo img');
   const previewName = previewRoot.querySelector('.mcard-name');
@@ -30,7 +31,15 @@ export function createPhotoMode({
   const fullGalleryBtn = fullRoot.querySelector('[data-photo-full-gallery]');
 
   let active = false;
+  let showNames = true;
   let draft = null; // { dataUrl, width, height, name, date, dateText }
+
+  function syncNamesBtn() {
+    if (!namesBtn) return;
+    namesBtn.textContent = showNames ? 'ชื่อ: เปิด' : 'ชื่อ: ปิด';
+    namesBtn.setAttribute('aria-pressed', String(showNames));
+  }
+  syncNamesBtn();
 
   function syncControls() {
     controls.classList.toggle('photo-active', active);
@@ -43,6 +52,7 @@ export function createPhotoMode({
     hudRoot.hidden = false;
     previewRoot.hidden = true;
     fullRoot.hidden = true;
+    syncNamesBtn();
     syncControls();
   }
 
@@ -53,6 +63,7 @@ export function createPhotoMode({
     hudRoot.hidden = true;
     previewRoot.hidden = true;
     fullRoot.hidden = true;
+    syncNamesBtn();
     syncControls();
   }
 
@@ -114,6 +125,12 @@ export function createPhotoMode({
 
   exitBtn.addEventListener('click', close);
   shutterBtn.addEventListener('click', takePhoto);
+  if (namesBtn) {
+    namesBtn.addEventListener('click', () => {
+      showNames = !showNames;
+      syncNamesBtn();
+    });
+  }
   retakeBtn.addEventListener('click', retake);
   saveBtn.addEventListener('click', saveDraft);
 
@@ -153,6 +170,7 @@ export function createPhotoMode({
     takePhoto,
     saveDraft,
     get isActive() { return active; },
+    get showNames() { return showNames; },
     get isPreviewOpen() { return !previewRoot.hidden; },
     get isFullOpen() { return !fullRoot.hidden; },
     get isBlockingCamera() { return !previewRoot.hidden || !fullRoot.hidden; },

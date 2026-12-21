@@ -164,6 +164,18 @@ export function createPhotoStorage(store = null) {
       boardCaptions.delete(id);
       return true;
     },
+    replaceBoardPhoto(newId, caption = '') {
+      if (!cache.has(newId)) return false;
+      const nextBoard = [newId];
+      const nextCaptions = new Map();
+      const clean = sanitizeBoardCaption(caption);
+      if (clean) nextCaptions.set(newId, clean);
+      if (backend && !saveIndex(ids, nextBoard, nextCaptions)) return false;
+      boardIds = nextBoard;
+      boardCaptions.clear();
+      for (const [k, v] of nextCaptions) boardCaptions.set(k, v);
+      return true;
+    },
     // Returns { ok: true, photo } or { ok: false, reason: 'full' | 'quota' | 'unavailable' }.
     // Never deletes an old photo to make room.
     add({ dataUrl, width, height, name, date = todayIso() }) {

@@ -11,6 +11,146 @@ import { createSupabaseClient } from './supabase-client.js';
 const HEARTBEAT_MS = 45000;
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
 
+export const WISH_KEY = 'cw.v1.wish';
+export const MAX_WISH_RECIPIENT = 24;
+export const MAX_WISH_MESSAGE = 120;
+export const WISH_ORNAMENTS = ['star', 'bell', 'gift', 'flake', 'bauble', 'heart'];
+
+export function sanitizeWishOrnament(raw) {
+  return typeof raw === 'string' && WISH_ORNAMENTS.includes(raw) ? raw : 'star';
+}
+
+export function clampWishRecipient(raw) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\r\n\t]+/g, ' ')).slice(0, MAX_WISH_RECIPIENT).join('');
+}
+
+export function sanitizeWishRecipient(raw) {
+  return clampWishRecipient(raw).trim();
+}
+
+export function clampWishMessage(raw) {
+  if (typeof raw !== 'string') return '';
+  return Array.from(raw.replace(/[\r\n\t]+/g, ' ')).slice(0, MAX_WISH_MESSAGE).join('');
+}
+
+export function sanitizeWishMessage(raw) {
+  return clampWishMessage(raw).trim();
+}
+
+const MOCK_TREE_WISHES = [
+  {
+    user_id: 'mock-merry',
+    nickname: 'Merry',
+    ornament: 'star',
+    recipient: 'ทุกคนในหมู่บ้าน',
+    message: 'ขอให้คริสต์มาสปีนี้อบอุ่นและเต็มไปด้วยรอยยิ้มนะ!',
+    updated_at: '2026-12-20T14:30:00Z',
+  },
+  {
+    user_id: 'mock-snowy',
+    nickname: 'Snowy',
+    ornament: 'flake',
+    recipient: 'Noel',
+    message: 'คืนนี้มาดูฝนดาวตกด้วยกันริมสะพานนะ',
+    updated_at: '2026-12-20T13:15:00Z',
+  },
+  {
+    user_id: 'mock-winter',
+    nickname: 'Winter',
+    ornament: 'gift',
+    recipient: '',
+    message: 'ขอให้ทุกคำอธิษฐานเป็นจริง และปีใหม่มีแต่เรื่องดีๆ',
+    updated_at: '2026-12-20T12:00:00Z',
+  },
+  {
+    user_id: 'mock-cookie',
+    nickname: 'Cookie',
+    ornament: 'bell',
+    recipient: 'เพื่อนใหม่ทุกคน',
+    message: 'แวะมากินโกโก้ร้อนกับคุกกี้ขิงได้เสมอนะ',
+    updated_at: '2026-12-20T10:45:00Z',
+  },
+  {
+    user_id: 'mock-noel',
+    nickname: 'Noel',
+    ornament: 'bauble',
+    recipient: 'Snowy',
+    message: 'Merry Christmas! ขอบคุณที่เป็นเพื่อนกันในปีนี้',
+    updated_at: '2026-12-20T09:20:00Z',
+  },
+  {
+    user_id: 'mock-jingle',
+    nickname: 'Jingle',
+    ornament: 'heart',
+    recipient: 'คนสำคัญ',
+    message: 'ขอให้สุขภาพแข็งแรง หลับฝันดีทุกคืนเลย',
+    updated_at: '2026-12-20T08:10:00Z',
+  },
+];
+
+function normalizeWishRow(row) {
+  return {
+    userId: String(row.user_id || row.userId || ''),
+    name: sanitizeName(row.nickname || row.name),
+    ornament: sanitizeWishOrnament(row.ornament),
+    recipient: sanitizeWishRecipient(row.recipient),
+    message: sanitizeWishMessage(row.message),
+    updatedAt: typeof row.updated_at === 'string'
+      ? row.updated_at
+      : (typeof row.updatedAt === 'string' ? row.updatedAt : new Date().toISOString()),
+  };
+}
+
+function readLocalWish() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(WISH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const msg = sanitizeWishMessage(parsed.message);
+    if (!msg) return null;
+    return normalizeWishRow({ ...parsed, message: msg });
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalWish(wish) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (!wish) {
+      window.localStorage.removeItem(WISH_KEY);
+      return true;
+    }
+    window.localStorage.setItem(WISH_KEY, JSON.stringify({
+      v: 1,
+      userId: wish.userId,
+      name: wish.name,
+      ornament: wish.ornament,
+      recipient: wish.recipient,
+      message: wish.message,
+      updatedAt: wish.updatedAt,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isMissingTableError(err) {
+  if (!err) return false;
+  const msg = `${err.message || ''} ${err.detail || ''}`.toLowerCase();
+  const status = Number(err.status);
+  return status === 404
+    || msg.includes('(404)')
+    || msg.includes('42p01')
+    || msg.includes('pgrst205')
+    || msg.includes('does not exist')
+    || msg.includes('could not find the table');
+}
+
 const MOCK_VISITORS = [
   {
     user_id: 'mock-merry',
@@ -266,11 +406,17 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let heartbeatTimer = null;
   let started = false;
   let boardSupportsCaption = true;
+  let wishesTableMissing = false;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
   let mockBoard = null;
+  let mockWishes = null;
   const ensureMockBoard = () => {
     if (!mockBoard) mockBoard = buildMockBoardPosts();
     return mockBoard;
+  };
+  const ensureMockWishes = () => {
+    if (!mockWishes) mockWishes = MOCK_TREE_WISHES.map((w) => ({ ...w }));
+    return mockWishes;
   };
   const listeners = new Set();
 
@@ -322,6 +468,14 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
           body: { nickname: storage.name, updated_at: new Date().toISOString() },
           keepalive,
         }).catch(() => {});
+        if (!wishesTableMissing) {
+          client.rest(`tree_wishes?user_id=eq.${encodeURIComponent(client.userId)}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: { nickname: storage.name, updated_at: new Date().toISOString() },
+            keepalive,
+          }).catch(() => {});
+        }
       }
       setStatus('online');
       ensureHeartbeat();
@@ -552,6 +706,118 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     return true;
   }
 
+  async function fetchTreeWishes({ limit = 60 } = {}) {
+    if (mode === 'mock') {
+      return ensureMockWishes().slice(0, limit).map(normalizeWishRow);
+    }
+    const localWish = readLocalWish();
+    const localFallback = localWish ? [localWish] : [];
+    if (mode !== 'supabase' || !client || wishesTableMissing) {
+      return localFallback;
+    }
+    try {
+      const rows = await client.rest(
+        `tree_wishes?select=user_id,nickname,ornament,recipient,message,updated_at&order=updated_at.desc&limit=${limit}`,
+        { auth: false },
+      );
+      return Array.isArray(rows) ? rows.map(normalizeWishRow) : localFallback;
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        wishesTableMissing = true;
+        return localFallback;
+      }
+      throw err;
+    }
+  }
+
+  async function publishTreeWish({ ornament = 'star', recipient = '', message = '' } = {}) {
+    const cleanOrnament = sanitizeWishOrnament(ornament);
+    const cleanRecipient = sanitizeWishRecipient(recipient);
+    const cleanMessage = sanitizeWishMessage(message);
+    if (!cleanMessage) return { ok: false, reason: 'empty' };
+
+    const nowIso = new Date().toISOString();
+    const localUid = mode === 'mock'
+      ? 'mock-self'
+      : (client && client.userId ? client.userId : 'local-self');
+    const localWish = normalizeWishRow({
+      user_id: localUid,
+      nickname: storage.name,
+      ornament: cleanOrnament,
+      recipient: cleanRecipient,
+      message: cleanMessage,
+      updated_at: nowIso,
+    });
+    writeLocalWish(localWish);
+
+    if (mode === 'mock') {
+      const row = {
+        user_id: 'mock-self',
+        nickname: storage.name,
+        ornament: cleanOrnament,
+        recipient: cleanRecipient,
+        message: cleanMessage,
+        updated_at: nowIso,
+      };
+      mockWishes = [row, ...ensureMockWishes().filter((r) => r.user_id !== 'mock-self')];
+      return { ok: true, source: 'mock', wish: normalizeWishRow(row) };
+    }
+    if (mode !== 'supabase' || !client || wishesTableMissing) {
+      return { ok: true, source: 'local', wish: localWish };
+    }
+    await syncProfile({ online: true });
+    const uid = client.userId;
+    if (!uid) return { ok: true, source: 'local', wish: localWish };
+    const payload = {
+      user_id: uid,
+      nickname: storage.name,
+      ornament: cleanOrnament,
+      recipient: cleanRecipient,
+      message: cleanMessage,
+      updated_at: nowIso,
+    };
+    try {
+      await client.rest('tree_wishes?on_conflict=user_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: payload,
+      });
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        wishesTableMissing = true;
+        return { ok: true, source: 'local', wish: localWish };
+      }
+      throw err;
+    }
+    const savedWish = normalizeWishRow(payload);
+    writeLocalWish(savedWish);
+    return { ok: true, source: 'supabase', wish: savedWish };
+  }
+
+  async function deleteTreeWish() {
+    writeLocalWish(null);
+    if (mode === 'mock') {
+      mockWishes = ensureMockWishes().filter((r) => r.user_id !== 'mock-self');
+      return { ok: true, source: 'mock' };
+    }
+    if (mode !== 'supabase' || !client || !client.userId || wishesTableMissing) {
+      return { ok: true, source: 'local' };
+    }
+    try {
+      await client.rest(`tree_wishes?user_id=eq.${encodeURIComponent(client.userId)}`, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      });
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        wishesTableMissing = true;
+        return { ok: true, source: 'local' };
+      }
+      throw err;
+    }
+    return { ok: true, source: 'supabase' };
+  }
+
   function enableMock(customVisitors = null) {
     mode = 'mock';
     if (Array.isArray(customVisitors)) mockPlayers = customVisitors;
@@ -575,6 +841,9 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     fetchBoardPosts,
     publishBoardPhoto,
     removeBoardPhoto,
+    fetchTreeWishes,
+    publishTreeWish,
+    deleteTreeWish,
     enableMock,
   };
 }

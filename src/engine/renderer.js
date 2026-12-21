@@ -73,7 +73,7 @@ export class Renderer {
 
   // Captures the current viewport at art resolution without UI markers (badges,
   // visit mark, or Pip's speech icon); character aura rings stay visible.
-  capture(scene, effects, time, { eventState = null } = {}) {
+  capture(scene, effects, time, { eventState = null, showNames = false, playerName = '' } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const storm = eventState && eventState.id === 'snowstorm' ? eventState.strength : 0;
     const out = document.createElement('canvas');
@@ -101,7 +101,53 @@ export class Renderer {
     if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState, { scene, clean: true });
     effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1, storm);
     g.drawImage(this.canvases[2], 0, 0);
+    if (showNames) {
+      this.drawNameTags(g, scene, left, top, w, h, playerName);
+    }
     return out;
+  }
+
+  // Draws small pixel-styled translucent name tags above the player and
+  // visible visitors on a captured photo without touching aura rings.
+  drawNameTags(g, scene, left, top, w, h, playerName = '') {
+    const tags = [];
+    if (scene.visitors) {
+      for (const v of scene.visitors.list) {
+        if (v && v.name) tags.push({ actor: v, text: String(v.name), isSelf: false });
+      }
+    }
+    if (scene.player && playerName) {
+      tags.push({ actor: scene.player, text: String(playerName), isSelf: true });
+    }
+    if (!tags.length) return;
+
+    g.save();
+    g.imageSmoothingEnabled = false;
+    g.font = '700 8px system-ui, -apple-system, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+
+    for (const { actor, text, isSelf } of tags) {
+      const cx = Math.round(actor.x - left);
+      const anchorY = Math.round(actor.y - top - 42);
+      if (cx < -48 || cx > w + 48 || anchorY < -14 || anchorY > h + 14) continue;
+      const tw = Math.ceil(g.measureText(text).width);
+      const bw = tw + 6;
+      const bh = 12;
+      const bx = Math.round(cx - bw / 2);
+      const by = Math.round(anchorY - bh);
+
+      // Pixel-stepped translucent pill (1px clipped corners, crisp border).
+      g.fillStyle = isSelf ? 'rgba(255, 211, 90, 0.85)' : 'rgba(142, 242, 255, 0.72)';
+      g.fillRect(bx + 1, by, bw - 2, bh);
+      g.fillRect(bx, by + 1, bw, bh - 2);
+      g.fillStyle = 'rgba(12, 20, 56, 0.68)';
+      g.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+
+      g.fillStyle = '#fff8e6';
+      g.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+    }
+    g.restore();
   }
 
   // Each villager is composed on a small canvas of its own and only redone when

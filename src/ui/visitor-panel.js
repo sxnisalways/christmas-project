@@ -46,6 +46,7 @@ export function createVisitorPanel({
   let panelTimer = null;
   let sceneTimer = null;
   const labelNodes = new Map(); // visitor.id -> button
+  let selfLabelNode = null;
 
   function syncButton() {
     const shown = visitors.count;
@@ -224,16 +225,37 @@ export function createVisitorPanel({
     if (!canOpen || canOpen()) modal.open();
   });
 
-  function syncLabels({ hidden = false, project }) {
+  function syncLabels({ hidden = false, project, interactive = true, self = null }) {
     if (!labelsRoot) return;
     const list = hidden ? [] : visitors.list;
-    labelsRoot.hidden = hidden || list.length === 0;
+    const hasSelf = !hidden && Boolean(self && self.actor && self.name);
+    labelsRoot.hidden = hidden || (list.length === 0 && !hasSelf);
+    labelsRoot.classList.toggle('readonly', !interactive);
     const activeIds = new Set(list.map((v) => v.id));
 
     for (const [id, el] of [...labelNodes.entries()]) {
       if (!activeIds.has(id)) {
         el.remove();
         labelNodes.delete(id);
+      }
+    }
+    if (!hasSelf) {
+      if (selfLabelNode) selfLabelNode.hidden = true;
+    } else {
+      if (!selfLabelNode) {
+        selfLabelNode = document.createElement('div');
+        selfLabelNode.className = 'visitor-tag self-tag';
+        selfLabelNode.setAttribute('aria-hidden', 'true');
+        labelsRoot.append(selfLabelNode);
+      }
+      if (selfLabelNode.textContent !== self.name) selfLabelNode.textContent = self.name;
+      const box = project(self.actor);
+      const cx = (box.left + box.right) / 2;
+      const top = box.top - 4;
+      const offscreen = cx < -40 || cx > window.innerWidth + 40 || top < -24 || top > window.innerHeight + 24;
+      selfLabelNode.hidden = offscreen;
+      if (!offscreen) {
+        selfLabelNode.style.transform = `translate3d(${Math.round(cx)}px, ${Math.round(top)}px, 0) translate(-50%, -100%)`;
       }
     }
     if (hidden) return;
@@ -247,12 +269,14 @@ export function createVisitorPanel({
         el.dataset.visitorTag = v.id;
         el.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (labelsRoot.classList.contains('readonly')) return;
           const current = visitors.get(v.id);
           if (current && onSelectVisitor) onSelectVisitor(current);
         });
         labelsRoot.append(el);
         labelNodes.set(v.id, el);
       }
+      el.disabled = !interactive;
       if (el.textContent !== v.name) el.textContent = v.name;
       const box = project(v);
       const cx = (box.left + box.right) / 2;

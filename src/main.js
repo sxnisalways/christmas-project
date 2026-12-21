@@ -446,6 +446,8 @@ function start() {
   });
 
   const fortuneModal = createFortuneModal(document.getElementById('fortune-modal'), {
+    scene,
+    getTreeConfig: () => treeStorage.config,
     audio,
     onOpenShare({ fortune }) {
       shareModal.open({ fortune, mode: 'fortune' });

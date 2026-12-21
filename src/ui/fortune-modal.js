@@ -3,6 +3,9 @@
 // 9:16 story card sharing.
 import { createModal } from './modal.js';
 import { PAL } from '../art/palette.js';
+import { decorateGiantTree } from '../art/trees.js';
+import { paintChibi } from '../art/characters.js';
+import { DEFAULT_TREE } from '../world/decorations.js';
 import { FORTUNES, RARITY_META, drawRandomFortune } from '../data/fortunes.js';
 
 export const FORTUNE_COLLECTION_KEY = 'cw.v1.fortunes';
@@ -54,6 +57,8 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   shakeX = 0,
   shakeRot = 0,
   time = 0,
+  treeCanvas = null,
+  avatarCanvas = null,
 } = {}) {
   const isSecret = rarity === 'SECRET';
   const isEpic = rarity === 'EPIC';
@@ -124,53 +129,91 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   ctx.ellipse(0, 32, 52, 16, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Miniature pixel Christmas tree inside globe
-  ctx.fillStyle = '#5c3a2e';
-  ctx.fillRect(-4, 6, 8, 14);
-  const tiers = [
-    { y: -32, w: 12, h: 12 },
-    { y: -22, w: 22, h: 13 },
-    { y: -11, w: 32, h: 14 },
-    { y: 0, w: 42, h: 13 },
-  ];
-  for (const t of tiers) {
-    ctx.fillStyle = isSecret ? '#2c8a5e' : '#1f6f4a';
-    ctx.fillRect(-t.w / 2, t.y, t.w, t.h);
-    ctx.fillStyle = isSecret ? '#55c78a' : '#359c6a';
-    ctx.fillRect(-t.w / 2 + 2, t.y, t.w - 6, 3);
-    ctx.fillStyle = '#f4f0ff';
-    ctx.fillRect(-t.w / 2, t.y + t.h - 2, Math.max(4, Math.floor(t.w * 0.25)), 2);
-    ctx.fillRect(t.w / 2 - Math.max(4, Math.floor(t.w * 0.25)), t.y + t.h - 2, Math.max(4, Math.floor(t.w * 0.25)), 2);
-  }
-  // Tiny ornaments
-  const ornCols = isSecret ? ['#fff8d6', '#ffd35a', '#ff9ec0'] : ['#ffd35a', '#ff6470', '#8ef2ff'];
-  [[-6, -15], [5, -13], [-10, -4], [9, -2], [-2, 4], [12, 6], [-14, 7]].forEach(([ox, oy], i) => {
-    ctx.fillStyle = ornCols[i % ornCols.length];
-    ctx.fillRect(ox, oy, 3, 3);
-  });
-  // Top star
-  ctx.fillStyle = '#ffd35a';
-  ctx.fillRect(-3, -40, 6, 6);
-  ctx.fillStyle = '#fffdf2';
-  ctx.fillRect(-1, -42, 2, 10);
-  ctx.fillRect(-5, -38, 10, 2);
+  // Keep inner pixel art crisp inside the clipped glass dome
+  ctx.imageSmoothingEnabled = false;
 
-  // Swirling snow flakes inside globe
+  if (treeCanvas) {
+    // Ground contact shadow for tree
+    ctx.fillStyle = 'rgba(42, 58, 118, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(-10, 20, 20, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const th = 64;
+    const tw = Math.round(th * (treeCanvas.width / treeCanvas.height));
+    const tx = Math.round(-10 - tw / 2);
+    const ty = Math.round(22 - th);
+    ctx.drawImage(treeCanvas, tx, ty, tw, th);
+  } else {
+    // Fallback miniature pixel Christmas tree inside globe
+    const ox = avatarCanvas ? -10 : 0;
+    ctx.fillStyle = '#5c3a2e';
+    ctx.fillRect(ox - 4, 6, 8, 14);
+    const tiers = [
+      { y: -32, w: 12, h: 12 },
+      { y: -22, w: 22, h: 13 },
+      { y: -11, w: 32, h: 14 },
+      { y: 0, w: 42, h: 13 },
+    ];
+    for (const t of tiers) {
+      ctx.fillStyle = isSecret ? '#2c8a5e' : '#1f6f4a';
+      ctx.fillRect(ox - t.w / 2, t.y, t.w, t.h);
+      ctx.fillStyle = isSecret ? '#55c78a' : '#359c6a';
+      ctx.fillRect(ox - t.w / 2 + 2, t.y, t.w - 6, 3);
+      ctx.fillStyle = '#f4f0ff';
+      ctx.fillRect(ox - t.w / 2, t.y + t.h - 2, Math.max(4, Math.floor(t.w * 0.25)), 2);
+      ctx.fillRect(ox + t.w / 2 - Math.max(4, Math.floor(t.w * 0.25)), t.y + t.h - 2, Math.max(4, Math.floor(t.w * 0.25)), 2);
+    }
+    const ornCols = isSecret ? ['#fff8d6', '#ffd35a', '#ff9ec0'] : ['#ffd35a', '#ff6470', '#8ef2ff'];
+    [[-6, -15], [5, -13], [-10, -4], [9, -2], [-2, 4], [12, 6], [-14, 7]].forEach(([px, py], i) => {
+      ctx.fillStyle = ornCols[i % ornCols.length];
+      ctx.fillRect(ox + px, py, 3, 3);
+    });
+    ctx.fillStyle = '#ffd35a';
+    ctx.fillRect(ox - 3, -40, 6, 6);
+    ctx.fillStyle = '#fffdf2';
+    ctx.fillRect(ox - 1, -42, 2, 10);
+    ctx.fillRect(ox - 5, -38, 10, 2);
+  }
+
+  // Player avatar standing beside the tree on the right
+  if (avatarCanvas) {
+    ctx.fillStyle = 'rgba(42, 58, 118, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(21, 21, 8.5, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const ah = 33;
+    const aw = Math.round(ah * (avatarCanvas.width / avatarCanvas.height));
+    const ax = Math.round(21 - aw / 2);
+    const ay = Math.round(23 - ah);
+    ctx.drawImage(avatarCanvas, ax, ay, aw, ah);
+  }
+
+  // Swirling snow flakes inside globe (softly over the scene)
   if (flakes && flakes.length) {
     for (const f of flakes) {
       const fx = Math.round(Math.cos(f.a) * f.r * 42);
       const fy = Math.round(-14 + f.y * 42);
-      ctx.fillStyle = isSecret && f.size === 2 ? '#fff1b4' : 'rgba(255, 255, 255, 0.92)';
-      ctx.fillRect(fx, fy, f.size * 2, f.size * 2);
+      ctx.fillStyle = isSecret && f.size === 2 ? 'rgba(255, 241, 180, 0.88)' : 'rgba(255, 255, 255, 0.78)';
+      ctx.fillRect(fx, fy, f.size === 2 ? 2.5 : 1.8, f.size === 2 ? 2.5 : 1.8);
     }
   } else {
     for (let i = 0; i < 18; i++) {
       const fx = Math.round(Math.sin(i * 2.1) * 34);
       const fy = Math.round(-46 + ((i * 19) % 62));
-      ctx.fillStyle = i % 3 === 0 && isSecret ? '#fff1b4' : 'rgba(255, 255, 255, 0.9)';
-      ctx.fillRect(fx, fy, 3, 3);
+      ctx.fillStyle = i % 3 === 0 && isSecret ? 'rgba(255, 241, 180, 0.88)' : 'rgba(255, 255, 255, 0.75)';
+      ctx.fillRect(fx, fy, 2, 2);
     }
   }
+
+  // Subtle inner glass vignette tint along the dome edge
+  const glassShade = ctx.createRadialGradient(-10, -24, 18, 0, -14, 50);
+  glassShade.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+  glassShade.addColorStop(0.75, 'rgba(200, 232, 255, 0.02)');
+  glassShade.addColorStop(1, 'rgba(130, 195, 255, 0.22)');
+  ctx.fillStyle = glassShade;
+  ctx.fillRect(-52, -66, 104, 104);
 
   ctx.restore();
 
@@ -181,11 +224,25 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   ctx.arc(0, -14, 48, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Curved reflection shine on top-left
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  ctx.fillRect(-32, -46, 6, 14);
-  ctx.fillRect(-26, -52, 8, 6);
-  ctx.fillRect(-34, -30, 4, 6);
+  // Curved translucent glass reflection arcs
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, -14, 40, Math.PI * 1.08, Math.PI * 1.38);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.arc(0, -14, 40, Math.PI * 1.44, Math.PI * 1.50);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(195, 235, 255, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -14, 41, Math.PI * 0.14, Math.PI * 0.34);
+  ctx.stroke();
+  ctx.restore();
 
   // Wooden pedestal base
   ctx.fillStyle = PAL.outline;
@@ -219,7 +276,13 @@ export function drawPixelSnowGlobe(ctx, cx, cy, scale = 1, {
   ctx.restore();
 }
 
-export function createFortuneModal(root, { audio = null, onOpenShare = null, onDrawn = null } = {}) {
+export function createFortuneModal(root, {
+  scene = null,
+  getTreeConfig = null,
+  audio = null,
+  onOpenShare = null,
+  onDrawn = null,
+} = {}) {
   if (!root) {
     return { open() {}, close() {}, update() {}, get isOpen() { return false; } };
   }
@@ -242,6 +305,22 @@ export function createFortuneModal(root, { audio = null, onOpenShare = null, onD
   let shaking = false;
   let shakeTimer = 0;
   let clock = 0;
+  let cachedTreeCanvas = null;
+  let cachedAvatarCanvas = null;
+
+  function refreshGlobeSprites() {
+    if (scene && scene.treeBase) {
+      const cfg = getTreeConfig ? getTreeConfig() : DEFAULT_TREE;
+      cachedTreeCanvas = decorateGiantTree(scene.treeBase, cfg || DEFAULT_TREE).image;
+    } else {
+      cachedTreeCanvas = null;
+    }
+    if (scene && scene.player && scene.player.look) {
+      cachedAvatarCanvas = paintChibi(scene.player.look, 'stand');
+    } else {
+      cachedAvatarCanvas = null;
+    }
+  }
 
   const modal = createModal(root);
 
@@ -299,6 +378,8 @@ export function createFortuneModal(root, { audio = null, onOpenShare = null, onD
       shakeX,
       shakeRot,
       time: clock,
+      treeCanvas: cachedTreeCanvas,
+      avatarCanvas: cachedAvatarCanvas,
     });
   }
 
@@ -349,6 +430,7 @@ export function createFortuneModal(root, { audio = null, onOpenShare = null, onD
   function open() {
     collected = readCollection();
     syncCounter();
+    refreshGlobeSprites();
     if (!currentFortune) renderCard(null);
     shaking = false;
     shakeTimer = 0;

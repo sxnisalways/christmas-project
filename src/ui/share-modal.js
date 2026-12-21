@@ -3,6 +3,7 @@
 import { createModal } from './modal.js';
 import { createRng } from '../art/painter.js';
 import { decorateGiantTree } from '../art/trees.js';
+import { paintChibi } from '../art/characters.js';
 import { DEFAULT_TREE } from '../world/decorations.js';
 import { censorText } from '../net/profanity.js';
 import { paintWishOrnamentIcon } from './tree-decorator.js';
@@ -371,7 +372,13 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   return targetCanvas;
 }
 
-export function renderFortuneStoryCanvas(targetCanvas, { fortune, playerName = '' } = {}) {
+export function renderFortuneStoryCanvas(targetCanvas, {
+  fortune,
+  playerName = '',
+  scene = null,
+  treeConfig = null,
+  playerLook = null,
+} = {}) {
   targetCanvas.width = STORY_W;
   targetCanvas.height = STORY_H;
   const g = targetCanvas.getContext('2d', { alpha: false });
@@ -455,10 +462,17 @@ export function renderFortuneStoryCanvas(targetCanvas, { fortune, playerName = '
   g.stroke();
   drawFourPointStar(g, STORY_W / 2, 196, 9, 2.8, '#ffd35a');
 
-  // 5. Pixel Snow Globe
+  // 5. Pixel Snow Globe with player's decorated tree + player avatar inside
+  const treeCanvas = scene && scene.treeBase
+    ? decorateGiantTree(scene.treeBase, treeConfig || DEFAULT_TREE).image
+    : null;
+  const avatarLook = playerLook || (scene && scene.player ? scene.player.look : null);
+  const avatarCanvas = avatarLook ? paintChibi(avatarLook, 'stand') : null;
   drawPixelSnowGlobe(g, STORY_W / 2, 392, 2.35, {
     rarity: fortune ? fortune.rarity : 'COMMON',
     time: 0.4,
+    treeCanvas,
+    avatarCanvas,
   });
 
   // 6. Rarity pill badge
@@ -623,6 +637,9 @@ export function createShareModal(root, {
       renderFortuneStoryCanvas(previewCanvas, {
         fortune: currentFortune,
         playerName,
+        scene,
+        treeConfig: getTreeConfig ? getTreeConfig() : DEFAULT_TREE,
+        playerLook: scene && scene.player ? scene.player.look : null,
       });
       return;
     }

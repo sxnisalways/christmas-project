@@ -455,7 +455,9 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
         ? 220
         : kind === 'chime'
           ? 250
-          : 600;
+          : kind === 'firework'
+            ? 280
+            : 600;
     const prevMs = lastSfx.get(kind);
     if (prevMs !== undefined && nowMs - prevMs < cooldown) return false;
     lastSfx.set(kind, nowMs);
@@ -487,6 +489,25 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       [79, 86, 91].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.07, 0.55, 0.32, sfxGain));
     } else if (kind === 'aurora') {
       [65, 72, 77].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.14, 1.15, 0.28, sfxGain));
+    } else if (kind === 'fireworks') {
+      [72, 76, 79, 84, 88].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.08, 0.5, 0.3, sfxGain));
+    } else if (kind === 'firework') {
+      // Soft muffled pop + crisp sparkle chime
+      const popOsc = ctx.createOscillator();
+      const popEnv = ctx.createGain();
+      popOsc.type = 'triangle';
+      popOsc.frequency.setValueAtTime(185 + Math.random() * 55, t);
+      popOsc.frequency.exponentialRampToValueAtTime(48, t + 0.16);
+      popEnv.gain.setValueAtTime(0.26, t);
+      popEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      popOsc.connect(popEnv);
+      popEnv.connect(sfxGain);
+      popOsc.start(t);
+      popOsc.stop(t + 0.19);
+      const baseNote = [84, 88, 91][Math.floor(Math.random() * 3)];
+      [baseNote, baseNote + 4, baseNote + 7].forEach((m, i) => {
+        playBellNote(midiToHz(m), t + 0.04 + i * 0.055, 0.34, 0.2, sfxGain);
+      });
     } else if (kind === 'catch') {
       [76, 84].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.04, 0.18, 0.34, sfxGain));
     } else if (kind === 'star') {

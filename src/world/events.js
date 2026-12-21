@@ -23,7 +23,18 @@ export const EVENT_META = {
     duration: 34,
     banner: 'หิมะกำลังตกหนักทั่วหมู่บ้าน',
   },
+  fireworks: {
+    id: 'fireworks',
+    duration: 28,
+    banner: 'พลุพิกเซลกำลังสว่างไสวบนท้องฟ้า!',
+  },
 };
+
+export function isFireworksPeakDate(date = new Date()) {
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  return (m === 12 && (d === 24 || d === 25 || d === 31)) || (m === 1 && d === 1);
+}
 
 const FIRST_WAIT = [40, 65];
 const NEXT_WAIT = [40, 65];
@@ -40,6 +51,7 @@ export function createEventManager({
   onStart = null,
   onEnd = null,
   random = Math.random,
+  now = () => new Date(),
 } = {}) {
   const pool = enabled.filter((id) => EVENT_META[id]);
   const between = ([lo, hi]) => lo + random() * (hi - lo);
@@ -51,7 +63,15 @@ export function createEventManager({
   function pickNext() {
     if (!pool.length) return null;
     const choices = pool.length > 1 ? pool.filter((id) => id !== lastId) : pool;
-    return choices[Math.floor(random() * choices.length)];
+    const peak = isFireworksPeakDate(now());
+    const weights = choices.map((id) => (id === 'fireworks' ? (peak ? 2.6 : 0.35) : 1));
+    const total = weights.reduce((sum, w) => sum + w, 0);
+    let r = random() * total;
+    for (let i = 0; i < choices.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return choices[i];
+    }
+    return choices[choices.length - 1];
   }
 
   function startEvent(id) {

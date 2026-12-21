@@ -149,15 +149,16 @@ function start() {
   });
   const visitSpots = findVisitSpots(scene);
   const walker = createWalker(scene.player, scene.walkMap, { spots: visitSpots });
-  const events = createEventManager({ enabled: ['aurora', 'meteor', 'santa', 'snowstorm'] });
+  const events = createEventManager({ enabled: ['aurora', 'meteor', 'santa', 'snowstorm', 'fireworks'] });
   const effects = {
     sky: createSky(calm),
     lights: createLights(scene, calm),
     particles: createParticles(scene, calm),
     snow: createSnow(calm),
-    eventsFx: createEventsFx(calm),
+    eventsFx: createEventsFx(calm, { onBurst: () => audio.play('firework') }),
     badges: createBadges(placeBadges(scene.objects), calm),
   };
+  const triggerCelebrationFireworks = (opts) => effects.eventsFx.triggerCelebrationFireworks(opts);
   // Over the head of the user's character while it is looking at something.
   const mark = paintVisitMark();
   effects.visitMark = {
@@ -298,6 +299,7 @@ function start() {
     onWishPosted() {
       scene.pip.celebrate();
       audio.play('chime');
+      triggerCelebrationFireworks({ count: 3 });
       if (guide) guide.reactToActivity('tree');
     },
     onSave(nextConfig) {
@@ -459,7 +461,10 @@ function start() {
     onOpenShare({ fortune, treeCanvas, avatarCanvas }) {
       shareModal.open({ fortune, treeCanvas, avatarCanvas, mode: 'fortune' });
     },
-    onDrawn() {
+    onDrawn(fortune) {
+      if (fortune && fortune.rarity === 'SECRET') {
+        triggerCelebrationFireworks({ count: 3 });
+      }
       if (guide) guide.reactToActivity('fortune');
     },
   });
@@ -467,14 +472,20 @@ function start() {
   const minigameModal = createMinigameModal(document.getElementById('minigame-modal'), scene, {
     community,
     audio,
-    onGameOver() {
+    onGameOver({ score = 0, isNewBest = false } = {}) {
+      if (isNewBest && score > 0) {
+        triggerCelebrationFireworks({ count: 3 });
+      }
       if (guide) guide.reactToActivity('rink');
     },
   });
 
   const bakeryModal = createBakeryModal(document.getElementById('bakery-modal'), scene, {
     audio,
-    onGameOver() {
+    onGameOver({ score = 0, isNewBest = false } = {}) {
+      if (isNewBest && score > 0) {
+        triggerCelebrationFireworks({ count: 2 });
+      }
       if (guide) guide.reactToActivity('bakery');
     },
   });
@@ -789,7 +800,7 @@ function start() {
       lastEventId = eventState.id;
       if (eventState.id && !windowOpen() && !photoMode.isActive && !isIntro()) {
         guide.reactToEvent(eventState.id);
-        if (eventState.id === 'santa' || eventState.id === 'meteor' || eventState.id === 'aurora') {
+        if (eventState.id === 'santa' || eventState.id === 'meteor' || eventState.id === 'aurora' || eventState.id === 'fireworks') {
           audio.play(eventState.id);
         }
       }
@@ -851,6 +862,7 @@ function start() {
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,
+    triggerCelebrationFireworks,
   };
 }
 

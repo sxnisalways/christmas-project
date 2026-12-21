@@ -48,7 +48,7 @@ export function createPip({ at }, random = Math.random) {
         pip.frame = (pip.clock * 3 | 0) % 2 === 0 ? 'happy' : 'stand';
         return;
       }
-      if (ev === 'aurora' || ev === 'meteor') {
+      if (ev === 'aurora' || ev === 'meteor' || ev === 'fireworks') {
         pip.flip = false;
         const closed = pip.clock % BLINK_EVERY < BLINK;
         pip.frame = closed ? 'blink' : 'lookUp';

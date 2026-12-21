@@ -6,15 +6,26 @@ import { decorateGiantTree } from '../art/trees.js';
 import { DEFAULT_TREE } from '../world/decorations.js';
 import { censorText } from '../net/profanity.js';
 import { paintWishOrnamentIcon } from './tree-decorator.js';
+import { RARITY_META } from '../data/fortunes.js';
+import { drawPixelSnowGlobe } from './fortune-modal.js';
 
 const STORY_W = 720;
 const STORY_H = 1280;
 const DEFAULT_INVITE = 'แวะมาเดินเล่นและแขวนคำอวยพรในหมู่บ้านหิมะด้วยกันนะ';
 const SHARE_TEXT = 'แวะมาเดินเล่น แขวนคำอวยพร และเก็บภาพความทรงจำด้วยกันนะ ✨';
+const FORTUNE_SHARE_TEXT = 'ฉันได้คำทำนายปี 2027 จากซุ้มลูกแก้วหิมะแล้ว! ลองมาเขย่าดูกัน ✨';
 
 function cleanShareUrl() {
   if (typeof window === 'undefined' || !window.location) return 'https://christmas-project-eight.vercel.app/';
   return `${window.location.origin}${window.location.pathname}`;
+}
+
+export function buildShareUrl({ mode = 'wish', wish = null } = {}) {
+  const base = cleanShareUrl();
+  if (mode === 'wish' && wish && wish.userId && wish.userId !== 'local-self') {
+    return `${base}?wish=${encodeURIComponent(wish.userId)}`;
+  }
+  return base;
 }
 
 function isTouchDevice() {
@@ -360,6 +371,213 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   return targetCanvas;
 }
 
+export function renderFortuneStoryCanvas(targetCanvas, { fortune, playerName = '' } = {}) {
+  targetCanvas.width = STORY_W;
+  targetCanvas.height = STORY_H;
+  const g = targetCanvas.getContext('2d', { alpha: false });
+  const rng = createRng(20270101);
+  const meta = RARITY_META[fortune && fortune.rarity] || RARITY_META.COMMON;
+  const isSecret = Boolean(fortune && fortune.rarity === 'SECRET');
+
+  // 1. Deep night sky backdrop
+  const sky = g.createLinearGradient(0, 0, 0, STORY_H);
+  sky.addColorStop(0, isSecret ? '#181038' : '#090d2a');
+  sky.addColorStop(0.35, isSecret ? '#291a52' : '#11184c');
+  sky.addColorStop(0.7, isSecret ? '#38225e' : '#1a2561');
+  sky.addColorStop(1, '#0c1032');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, STORY_W, STORY_H);
+
+  // Soft aura
+  const aura = g.createRadialGradient(STORY_W / 2, 430, 30, STORY_W / 2, 430, 340);
+  aura.addColorStop(0, isSecret ? 'rgba(255, 211, 90, 0.36)' : 'rgba(142, 242, 255, 0.22)');
+  aura.addColorStop(0.55, isSecret ? 'rgba(255, 241, 180, 0.12)' : 'rgba(185, 164, 240, 0.10)');
+  aura.addColorStop(1, 'rgba(16, 24, 74, 0)');
+  g.fillStyle = aura;
+  g.fillRect(0, 120, STORY_W, 640);
+
+  // 2. Stars
+  for (let i = 0; i < 64; i++) {
+    const sx = Math.round(28 + rng() * (STORY_W - 56));
+    const sy = Math.round(36 + rng() * 680);
+    const r = rng() < 0.24 ? 3 : 2;
+    g.fillStyle = rng() < 0.45 ? 'rgba(255, 241, 180, 0.92)' : 'rgba(255, 255, 255, 0.78)';
+    g.fillRect(sx, sy, r, r);
+  }
+  for (let i = 0; i < 16; i++) {
+    drawFourPointStar(
+      g,
+      44 + rng() * (STORY_W - 88),
+      56 + rng() * 520,
+      5 + rng() * 5,
+      1.6,
+      isSecret || i % 2 ? 'rgba(255, 241, 180, 0.85)' : 'rgba(228, 251, 255, 0.65)',
+    );
+  }
+
+  // 3. Double gold storybook border
+  g.strokeStyle = isSecret ? '#ffd35a' : 'rgba(255, 211, 90, 0.78)';
+  g.lineWidth = isSecret ? 4 : 3;
+  g.strokeRect(26, 26, STORY_W - 52, STORY_H - 52);
+  g.strokeStyle = isSecret ? 'rgba(255, 248, 214, 0.55)' : 'rgba(255, 241, 180, 0.34)';
+  g.lineWidth = 1.5;
+  g.strokeRect(36, 36, STORY_W - 72, STORY_H - 72);
+
+  // 4. Title & subheader
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '800 46px Georgia, "Times New Roman", serif';
+  g.shadowColor = 'rgba(255, 211, 90, 0.78)';
+  g.shadowBlur = 18;
+  const titleGrad = g.createLinearGradient(0, 82, 0, 134);
+  titleGrad.addColorStop(0, '#fffdf2');
+  titleGrad.addColorStop(0.55, '#fff1b4');
+  titleGrad.addColorStop(1, '#e8ae38');
+  g.fillStyle = titleGrad;
+  g.fillText('Christmas Wonderland', STORY_W / 2, 108);
+  g.restore();
+
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '800 26px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#fff1b4';
+  g.fillText('คำทำนายลูกแก้วหิมะ ปี 2027', STORY_W / 2, 162);
+
+  // Divider
+  g.strokeStyle = 'rgba(255, 211, 90, 0.72)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(STORY_W / 2 - 140, 196);
+  g.lineTo(STORY_W / 2 - 18, 196);
+  g.moveTo(STORY_W / 2 + 18, 196);
+  g.lineTo(STORY_W / 2 + 140, 196);
+  g.stroke();
+  drawFourPointStar(g, STORY_W / 2, 196, 9, 2.8, '#ffd35a');
+
+  // 5. Pixel Snow Globe
+  drawPixelSnowGlobe(g, STORY_W / 2, 392, 2.35, {
+    rarity: fortune ? fortune.rarity : 'COMMON',
+    time: 0.4,
+  });
+
+  // 6. Rarity pill badge
+  const pillW = isSecret ? 250 : 210;
+  const pillH = 48;
+  const pillX = Math.round((STORY_W - pillW) / 2);
+  const pillY = 582;
+  g.fillStyle = meta.bg;
+  g.strokeStyle = meta.border;
+  g.lineWidth = 4;
+  drawRoundedRect(g, pillX, pillY, pillW, pillH, 24);
+  g.fill();
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '800 24px system-ui, -apple-system, sans-serif';
+  g.fillStyle = meta.text;
+  g.fillText(meta.label, STORY_W / 2, pillY + pillH / 2 + 1);
+
+  // 7. Cream parchment fortune card
+  const cardX = 56;
+  const cardW = STORY_W - cardX * 2;
+  const cardY = 656;
+  const cardH = 386;
+
+  g.fillStyle = 'rgba(8, 6, 30, 0.55)';
+  drawRoundedRect(g, cardX + 5, cardY + 7, cardW, cardH, 16);
+  g.fill();
+
+  g.fillStyle = isSecret ? '#fffdf0' : '#fff8e6';
+  g.strokeStyle = isSecret ? '#ffd35a' : '#241639';
+  g.lineWidth = 5;
+  drawRoundedRect(g, cardX, cardY, cardW, cardH, 16);
+  g.fill();
+  g.stroke();
+
+  g.save();
+  g.setLineDash([8, 6]);
+  g.strokeStyle = isSecret ? '#d9961f' : '#c99272';
+  g.lineWidth = 2.5;
+  drawRoundedRect(g, cardX + 12, cardY + 12, cardW - 24, cardH - 24, 12);
+  g.stroke();
+  g.restore();
+
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.direction = 'ltr';
+  g.font = '700 20px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#8e2742';
+  g.fillText('ฉายาปี 2026', STORY_W / 2, cardY + 46);
+
+  const titleText = fortune ? fortune.title : '';
+  g.font = '800 28px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#241639';
+  const titleLines = wrapTextLines(g, titleText, cardW - 60, 2);
+  titleLines.forEach((line, idx) => {
+    g.fillText(line, STORY_W / 2, cardY + 86 + idx * 36);
+  });
+
+  const predStartY = cardY + (titleLines.length > 1 ? 168 : 146);
+  const predText = fortune ? fortune.prediction : '';
+  g.font = '600 23px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#3a2c54';
+  const predLines = wrapTextLines(g, predText, cardW - 64, 5);
+  predLines.forEach((line, idx) => {
+    g.fillText(line, STORY_W / 2, predStartY + idx * 33);
+  });
+
+  // Lucky item box
+  const itemText = `ไอเทมนำโชค: ${fortune ? fortune.item : ''}`;
+  g.fillStyle = isSecret ? '#fff0b3' : '#f2e6ff';
+  g.strokeStyle = isSecret ? '#d9961f' : '#6a3fa8';
+  g.lineWidth = 2.5;
+  drawRoundedRect(g, cardX + 34, cardY + cardH - 94, cardW - 68, 48, 12);
+  g.fill();
+  g.stroke();
+  g.font = '700 21px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#241639';
+  g.fillText(wrapTextLines(g, itemText, cardW - 96, 1)[0] || itemText, STORY_W / 2, cardY + cardH - 69);
+
+  if (playerName) {
+    g.font = '700 18px system-ui, -apple-system, sans-serif';
+    g.fillStyle = '#6c568c';
+    g.fillText(`— ${censorText(playerName)}`, STORY_W / 2, cardY + cardH - 26);
+  }
+
+  // 8. Bottom invite & link sticker box
+  const inviteText = 'มาเขย่าลูกแก้วทำนายปี 2027 กัน';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '700 24px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#fff1b4';
+  g.fillText(inviteText, STORY_W / 2, 1086);
+  const inviteHalfW = g.measureText(inviteText).width / 2;
+  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1086, 8, 2.5, '#ffd35a');
+  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1086, 8, 2.5, '#ffd35a');
+
+  const stickW = 430;
+  const stickH = 82;
+  const stickX = Math.round((STORY_W - stickW) / 2);
+  const stickY = 1126;
+  g.save();
+  g.fillStyle = 'rgba(255, 248, 230, 0.14)';
+  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
+  g.fill();
+  g.setLineDash([10, 8]);
+  g.strokeStyle = 'rgba(255, 211, 90, 0.85)';
+  g.lineWidth = 3;
+  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
+  g.stroke();
+  g.restore();
+
+  g.font = '700 22px system-ui, -apple-system, sans-serif';
+  g.fillStyle = 'rgba(255, 248, 230, 0.94)';
+  g.fillText('[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1);
+
+  return targetCanvas;
+}
+
 export function createShareModal(root, {
   scene,
   getTreeConfig = null,
@@ -377,7 +595,9 @@ export function createShareModal(root, {
   const fallbackImg = fallbackRoot ? fallbackRoot.querySelector('img') : null;
   const fallbackCloseBtn = fallbackRoot ? fallbackRoot.querySelector('[data-close]') : null;
 
+  let currentMode = 'wish';
   let currentWish = null;
+  let currentFortune = null;
   let saving = false;
 
   const modal = createModal(root);
@@ -398,20 +618,29 @@ export function createShareModal(root, {
 
   function redraw() {
     if (!previewCanvas) return;
+    const playerName = getPlayerName ? getPlayerName() : '';
+    if (currentMode === 'fortune' && currentFortune) {
+      renderFortuneStoryCanvas(previewCanvas, {
+        fortune: currentFortune,
+        playerName,
+      });
+      return;
+    }
     renderStoryCanvas(previewCanvas, {
       scene,
       treeConfig: getTreeConfig ? getTreeConfig() : DEFAULT_TREE,
       wish: currentWish,
-      playerName: getPlayerName ? getPlayerName() : '',
+      playerName,
     });
   }
 
   async function copyInviteLink() {
-    const url = cleanShareUrl();
+    const url = buildShareUrl({ mode: currentMode, wish: currentWish });
+    const hasWishParam = url.includes('?wish=');
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(url);
-        setStatus('คัดลอกลิงก์ชวนเพื่อนแล้ว ✨');
+        setStatus(hasWishParam ? 'คัดลอกลิงก์จดหมายคำอวยพรแล้ว 💌' : 'คัดลอกลิงก์ชวนเพื่อนแล้ว ✨');
         return true;
       }
     } catch { /* fallback below */ }
@@ -425,7 +654,7 @@ export function createShareModal(root, {
       temp.select();
       document.execCommand('copy');
       temp.remove();
-      setStatus('คัดลอกลิงก์ชวนเพื่อนแล้ว ✨');
+      setStatus(hasWishParam ? 'คัดลอกลิงก์จดหมายคำอวยพรแล้ว 💌' : 'คัดลอกลิงก์ชวนเพื่อนแล้ว ✨');
       return true;
     } catch {
       setStatus(url, true);
@@ -441,7 +670,9 @@ export function createShareModal(root, {
     try {
       redraw();
       const dataUrl = previewCanvas.toDataURL('image/png');
-      const filename = 'christmas-wonderland-story.png';
+      const filename = currentMode === 'fortune'
+        ? 'christmas-wonderland-fortune-2027.png'
+        : 'christmas-wonderland-story.png';
       const blob = await canvasToPngBlob(previewCanvas);
 
       if (isTouchDevice() && typeof navigator.share === 'function' && typeof File === 'function') {
@@ -486,12 +717,13 @@ export function createShareModal(root, {
   }
 
   async function shareLinkNative() {
-    const url = cleanShareUrl();
+    const url = buildShareUrl({ mode: currentMode, wish: currentWish });
+    const text = currentMode === 'fortune' ? FORTUNE_SHARE_TEXT : SHARE_TEXT;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
           title: 'Christmas Wonderland',
-          text: SHARE_TEXT,
+          text,
           url,
         });
         setStatus('แชร์ลิงก์เรียบร้อยแล้ว ✨');
@@ -511,8 +743,10 @@ export function createShareModal(root, {
   if (nativeBtn) nativeBtn.addEventListener('click', shareLinkNative);
   if (copyBtn) copyBtn.addEventListener('click', copyInviteLink);
 
-  function open({ wish = null } = {}) {
+  function open({ wish = null, fortune = null, mode = null } = {}) {
+    currentMode = mode || (fortune ? 'fortune' : 'wish');
     currentWish = wish;
+    currentFortune = fortune;
     setStatus('');
     redraw();
     modal.open();

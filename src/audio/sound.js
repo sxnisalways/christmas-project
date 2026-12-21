@@ -449,7 +449,13 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
   function playNow(kind) {
     if (muted || !ctx || ctx.state !== 'running') return false;
     const nowMs = performance.now();
-    const cooldown = kind === 'shutter' ? 220 : kind === 'chime' ? 250 : 600;
+    const cooldown = (kind === 'catch' || kind === 'star' || kind === 'hit')
+      ? 80
+      : kind === 'shutter'
+        ? 220
+        : kind === 'chime'
+          ? 250
+          : 600;
     const prevMs = lastSfx.get(kind);
     if (prevMs !== undefined && nowMs - prevMs < cooldown) return false;
     lastSfx.set(kind, nowMs);
@@ -481,6 +487,22 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
       [79, 86, 91].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.07, 0.55, 0.32, sfxGain));
     } else if (kind === 'aurora') {
       [65, 72, 77].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.14, 1.15, 0.28, sfxGain));
+    } else if (kind === 'catch') {
+      [76, 84].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.04, 0.18, 0.34, sfxGain));
+    } else if (kind === 'star') {
+      [79, 84, 88, 91].forEach((m, i) => playBellNote(midiToHz(m), t + i * 0.045, 0.25, 0.38, sfxGain));
+    } else if (kind === 'hit') {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.14);
+      env.gain.setValueAtTime(0.32, t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      osc.connect(env);
+      env.connect(sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.16);
     }
     return true;
   }

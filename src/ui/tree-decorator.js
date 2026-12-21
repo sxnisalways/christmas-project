@@ -874,14 +874,14 @@ export function createTreeDecorator(root, scene, {
 
   window.addEventListener('resize', fit);
 
-  function open({ mode = 'wish' } = {}) {
+  function open({ mode = 'wish', openForm = false } = {}) {
     const cfg = getConfig ? { ...getConfig() } : { ...DEFAULT_TREE };
     draft = cfg;
     wishTreeArt = decorateGiantTree(scene.treeBase, cfg);
     clock = 0;
     sparkles = [];
     formPrefilled = false;
-    setFormOpen(false);
+    setFormOpen(Boolean(openForm));
     setWishStatus('');
     rebuildPreview();
     renderOptions();
@@ -890,6 +890,10 @@ export function createTreeDecorator(root, scene, {
     if (activeMode === 'deco') {
       fit();
       requestAnimationFrame(fit);
+    } else if (openForm && wishMessageInput) {
+      setTimeout(() => {
+        if (!root.hidden && formOpen) wishMessageInput.focus({ preventScroll: true });
+      }, 150);
     }
     refreshWishes();
   }

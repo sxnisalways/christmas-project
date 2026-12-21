@@ -4,7 +4,7 @@
 import { createSurface } from '../art/painter.js';
 import { drawText, textWidth } from '../art/font.js';
 import { paintChibi, CHIBI } from '../art/characters.js';
-import { createRoom, ROOM, WARDROBE_BOX } from '../art/room.js';
+import { createRoom, ROOM } from '../art/room.js';
 import { WARDROBE, isWorn } from '../world/outfit.js';
 import { PAL } from '../art/palette.js';
 
@@ -39,7 +39,8 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
   canvas.height = ROOM.h;
   const g = canvas.getContext('2d');
   const drawRoom = createRoom();
-  paintTitle(root.querySelector('h2 canvas'));
+  const titleCanvas = root.querySelector('h2 canvas');
+  if (titleCanvas) paintTitle(titleCanvas);
 
   let current = WARDROBE[0];
   let cards = [];
@@ -137,25 +138,8 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
   tabs.append(randBtn);
 
   root.addEventListener('pointerdown', (e) => { pressed = { x: e.clientX, y: e.clientY }; }, true);
-  toggle.addEventListener('click', (e) => { if (isReal(e)) setWardrobe(panel.hidden); });
+  toggle.addEventListener('click', (e) => { if (isReal(e)) close(); });
   back.addEventListener('click', (e) => { if (isReal(e)) close(); });
-
-  // Tapping the wardrobe in the room also opens the outfit window.
-  const onWardrobe = (e) => {
-    const box = canvas.getBoundingClientRect();
-    const x = (e.clientX - box.left) * ROOM.w / box.width;
-    const y = (e.clientY - box.top) * ROOM.h / box.height;
-    const b = WARDROBE_BOX;
-    return x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4;
-  };
-  canvas.addEventListener('click', (e) => {
-    if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 10 && onWardrobe(e)) {
-      setWardrobe(true);
-    }
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') canvas.style.cursor = onWardrobe(e) ? 'pointer' : '';
-  });
 
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 250));
@@ -164,8 +148,7 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
     if (root.hidden) return;
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (panel.hidden) close();
-      else { setWardrobe(false); toggle.focus(); }
+      close();
     } else if (e.key === 'Tab') {
       // Keep keyboard focus inside the room.
       e.preventDefault();
@@ -176,15 +159,15 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
     }
   });
 
-  function open({ wardrobe = false } = {}) {
+  function open({ wardrobe = true } = {}) {
     if (!root.hidden) {
-      if (wardrobe && panel.hidden) setWardrobe(true);
+      if (panel.hidden) setWardrobe(true);
       return;
     }
     returnFocus = document.activeElement;
     pressed = null;
     root.hidden = false;
-    setWardrobe(Boolean(wardrobe));
+    setWardrobe(true);
     draw();
     toggle.focus({ preventScroll: true });
     setTimeout(() => { if (!root.hidden && !pressed) toggle.focus({ preventScroll: true }); }, 120);

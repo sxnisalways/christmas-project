@@ -23,10 +23,14 @@ export function createHotspots(scene, camera, targets) {
   };
 
   const list = targets.map((target) => {
+    if (!target.objectId) return Object.assign({ object: null }, target);
     const object = scene.objects.find((o) => o.id === target.objectId);
     if (!object) throw new Error(`No scene object "${target.objectId}"`);
     return Object.assign({ object }, target);
   });
+  const inArea = (area, x, y, pad = 0) => (
+    ((x - area.cx) / (area.rx + pad)) ** 2 + ((y - area.cy) / (area.ry + pad)) ** 2 <= 1
+  );
   const blockers = scene.objects.filter((o) => SOLID_IN_FRONT.includes(o.id));
 
   // Where the tap is in the world, the nearest badge whose circle holds it, and
@@ -66,9 +70,12 @@ export function createHotspots(scene, camera, targets) {
         blockers.some((b) => b.depth > object.depth && opaque(b, x, y));
       // Away from its centre, a badge circle gives way to a place drawn right
       // under the finger, so it never takes taps from a neighbour.
-      const direct = list.find(({ object }) => !hidden(object) && opaque(object, x, y));
+      const direct = list.find(({ object, area: hitArea }) => (
+        object ? (!hidden(object) && opaque(object, x, y)) : (hitArea && inArea(hitArea, x, y, 0))
+      ));
       if (direct || marked) return direct || marked;
-      return list.find(({ object }) => {
+      return list.find(({ object, area: hitArea }) => {
+        if (!object) return hitArea && inArea(hitArea, x, y, reach);
         if (hidden(object)) return false;
         for (let n = 0; n < 8; n++) {
           const a = n * Math.PI / 4;

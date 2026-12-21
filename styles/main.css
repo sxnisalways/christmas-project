@@ -244,6 +244,14 @@ html, body {
 }
 #bedroom h2 { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; padding: 0 8px; }
 #bedroom h2 canvas { width: 100%; max-width: 190px; height: auto; image-rendering: pixelated; }
+#bedroom header h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 800 18px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  text-shadow: 0 2px 0 #241639;
+}
 #bedroom button {
   font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
   color: #fff8e6;
@@ -2776,4 +2784,526 @@ html, body {
     padding: 6px 12px;
     font-size: 14px;
   }
+}
+
+/* v0.15.0: Wish Letter Modal (?wish=<id>) */
+#wish-letter-modal { z-index: 13; }
+.letter-window {
+  max-width: 480px;
+  max-height: min(92vh, 620px);
+}
+.letter-window header h2 {
+  align-items: center;
+  font: 800 18px/1.25 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.letter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  overflow-y: auto;
+}
+.letter-wax-seal {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto -30px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0485c 0%, #9e1e34 72%, #6e1222 100%);
+  border: 3px solid #ffd35a;
+  box-shadow: 0 3px 0 rgba(8, 6, 30, 0.55);
+}
+.wish-letter-orn-canvas {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+.letter-card {
+  position: relative;
+  padding: 36px 18px 18px;
+  background: #fff8e6;
+  border: 3px solid #241639;
+  box-shadow: 0 4px 0 rgba(8, 6, 30, 0.45);
+  color: #241639;
+  font-family: system-ui, -apple-system, sans-serif;
+  text-align: center;
+}
+.letter-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed #c99272;
+  pointer-events: none;
+}
+.letter-to {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #8e2742;
+}
+.letter-msg {
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: #241639;
+  word-break: break-word;
+}
+.letter-from {
+  margin-top: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #5c4678;
+}
+.letter-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.memory-window .letter-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 700 14px/1.25 system-ui, -apple-system, sans-serif;
+  border: 3px solid #241639;
+  cursor: pointer;
+}
+.memory-window .letter-btn.gold {
+  color: #241639;
+  background: #ffd35a;
+  box-shadow: inset 0 0 0 2px #fff1b4, 0 3px 0 #241639;
+}
+.memory-window .letter-btn.soft {
+  color: #241639;
+  background: #f6efe4;
+  box-shadow: inset 0 0 0 2px #fffdf5, 0 3px 0 #241639;
+}
+@media (max-width: 440px) {
+  .letter-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* v0.15.0: 2027 Snow Globe Fortune Modal */
+#fortune-modal { z-index: 12; }
+.fortune-window {
+  max-width: 720px;
+  max-height: min(92vh, 620px);
+}
+.fortune-window header h2 {
+  align-items: center;
+  font: 800 18px/1.25 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.fortune-body {
+  display: grid;
+  grid-template-columns: minmax(210px, 42%) minmax(0, 58%);
+  gap: 14px;
+  margin-top: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  align-items: stretch;
+}
+.fortune-globe-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.fortune-collection {
+  padding: 4px 12px;
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: rgba(13, 16, 69, 0.85);
+  border: 2px solid #ffd35a;
+  border-radius: 999px;
+}
+.fortune-canvas-wrap {
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 180 / 200;
+  background: #0d1045;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px rgba(142, 242, 255, 0.25), 0 4px 12px rgba(6, 10, 34, 0.45);
+  overflow: hidden;
+}
+.fortune-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.memory-window .fortune-shake-btn,
+.memory-window .fortune-share-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 800 15px/1.2 system-ui, -apple-system, sans-serif;
+  border: 3px solid #241639;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .fortune-shake-btn {
+  color: #241639;
+  background: linear-gradient(180deg, #ffe999 0%, #ffd35a 65%, #e2a52d 100%);
+  box-shadow: inset 0 0 0 2px #fff8d6, 0 3px 0 #241639;
+}
+.memory-window .fortune-share-btn {
+  color: #fff1b4;
+  background: #141958;
+  border-color: #ffd35a;
+  box-shadow: 0 3px 0 #090d2a;
+}
+.memory-window .fortune-shake-btn:disabled,
+.memory-window .fortune-share-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fortune-card-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.fortune-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px;
+  background: #fff8e6;
+  border: 3px solid #241639;
+  box-shadow: 0 4px 0 rgba(8, 6, 30, 0.42);
+  color: #241639;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.fortune-card[data-rarity="SECRET"] {
+  background: linear-gradient(160deg, #fffdf0 0%, #fff0b8 100%);
+  border-color: #ffd35a;
+  box-shadow: 0 0 0 3px #241639, 0 0 18px rgba(255, 211, 90, 0.72);
+}
+.fortune-card[data-rarity="EPIC"] {
+  border-color: #b8285a;
+}
+.fortune-card[data-rarity="RARE"] {
+  border-color: #6a3fa8;
+}
+.fortune-empty {
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #5c4678;
+}
+.fortune-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.fortune-rarity-badge {
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 2px solid #8ef2ff;
+  font: 800 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.4px;
+}
+.fortune-rarity-badge[data-rarity="SECRET"] {
+  animation: secret-shimmer 1.6s ease-in-out infinite;
+  box-shadow: 0 0 12px rgba(255, 211, 90, 0.9);
+}
+@keyframes secret-shimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+.fortune-sub-label {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #8e2742;
+}
+.fortune-card-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #241639;
+}
+.fortune-card-pred {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #3a2c54;
+}
+.fortune-item-box {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: rgba(106, 63, 168, 0.1);
+  border: 2px dashed #6a3fa8;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fortune-card[data-rarity="SECRET"] .fortune-item-box {
+  background: rgba(255, 211, 90, 0.28);
+  border-color: #c98a1e;
+}
+.fortune-item-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #5c4678;
+}
+.fortune-item-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #241639;
+}
+@media (max-width: 639px) {
+  .fortune-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .fortune-canvas-wrap { max-width: 156px; }
+  .fortune-card { padding: 12px; }
+}
+
+/* v0.15.0: Ice Rink 30s Minigame Modal */
+#minigame-modal { z-index: 12; }
+.mg-window {
+  max-width: 720px;
+  max-height: min(94vh, 660px);
+}
+.mg-window header h2 {
+  align-items: center;
+  font: 800 18px/1.25 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.mg-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 54%) minmax(0, 46%);
+  gap: 14px;
+  margin-top: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.mg-stage-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.mg-hud {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font: 700 13px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+}
+.mg-pill {
+  padding: 3px 9px;
+  background: rgba(13, 16, 69, 0.85);
+  border: 2px solid #ffd35a;
+  border-radius: 999px;
+}
+.mg-hearts {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+.mg-canvas {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 320 / 380;
+  background: #090d2e;
+  border: 3px solid #241639;
+  box-shadow: 0 0 0 2px #ffd35a, 0 4px 12px rgba(6, 10, 34, 0.45);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mg-controls {
+  width: 100%;
+  max-width: 320px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.memory-window .mg-dir-btn {
+  min-height: 44px;
+  font: 800 18px/1 system-ui, sans-serif;
+  color: #241639;
+  background: #f6efe4;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fffdf5, 0 3px 0 #241639;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mg-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.mg-board-card {
+  padding: 12px;
+  background: #fff8e6;
+  border: 3px solid #241639;
+  box-shadow: 0 4px 0 rgba(8, 6, 30, 0.42);
+  color: #241639;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.mg-board-title {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #8e2742;
+  text-align: center;
+}
+.mg-leaderboard {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+}
+.mg-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: #f6efe4;
+  border: 2px solid #d6bfae;
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+.mg-lb-row.self {
+  background: #fff0b3;
+  border-color: #d9961f;
+}
+.mg-lb-rank {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 800;
+}
+.mg-lb-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.mg-lb-pts {
+  font-variant-numeric: tabular-nums;
+  color: #8e2742;
+}
+.mg-lb-empty {
+  text-align: center;
+  font-size: 13px;
+  color: #6c568c;
+  padding: 8px 4px;
+}
+.mg-best {
+  text-align: center;
+  font: 800 14px/1.3 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.mg-status {
+  text-align: center;
+  font: 800 14px/1.3 system-ui, -apple-system, sans-serif;
+  color: #8ef5a8;
+}
+.memory-window .mg-start-btn {
+  width: 100%;
+  min-height: 46px;
+  font: 800 16px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: linear-gradient(180deg, #ffe999 0%, #ffd35a 65%, #e2a52d 100%);
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fff8d6, 0 3px 0 #241639;
+  cursor: pointer;
+}
+.mg-hint {
+  text-align: center;
+  font: 600 12px/1.45 system-ui, -apple-system, sans-serif;
+  color: #dbe6ff;
+}
+@media (max-width: 639px) {
+  .mg-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .mg-canvas { max-width: 260px; }
+  .mg-hud, .mg-controls { max-width: 260px; }
+}
+
+/* v0.15.0: Pip Village Guide shortcut modal */
+#pip-guide-modal { z-index: 12; }
+.pip-guide-window { max-width: 400px; }
+.pip-guide-window header h2 {
+  align-items: center;
+  font: 800 17px/1.25 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+}
+.pip-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.pip-guide-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: #fff8e6;
+  border: 3px solid #241639;
+}
+.pip-guide-avatar-wrap {
+  flex: none;
+  width: 52px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #141958;
+  border: 2px solid #241639;
+}
+.pip-guide-avatar-wrap canvas {
+  image-rendering: pixelated;
+  width: 44px;
+  height: 60px;
+}
+.pip-guide-text {
+  font: 700 14.5px/1.45 system-ui, -apple-system, sans-serif;
+  color: #241639;
+}
+.pip-guide-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.memory-window .pip-guide-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  font: 800 15px/1.2 system-ui, -apple-system, sans-serif;
+  border: 3px solid #241639;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .pip-guide-btn.gold {
+  color: #241639;
+  background: #ffd35a;
+  box-shadow: inset 0 0 0 2px #fff1b4, 0 3px 0 #241639;
+}
+.memory-window .pip-guide-fortune {
+  color: #fff8e6;
+  background: #6a3fa8;
+  box-shadow: inset 0 0 0 2px #b694e8, 0 3px 0 #241639;
+}
+.memory-window .pip-guide-rink {
+  color: #fff8e6;
+  background: #2b7a9e;
+  box-shadow: inset 0 0 0 2px #8ef2ff, 0 3px 0 #241639;
 }

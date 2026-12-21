@@ -14,7 +14,7 @@ import { createHotspots } from './engine/hit.js';
 import { createWalker } from './world/walker.js';
 import { createMemoryBoard } from './ui/memory-board.js';
 import { createBedroom } from './ui/bedroom.js';
-import { paintHomeIcon } from './art/home-sign.js';
+import { paintWardrobeIcon } from './art/home-sign.js';
 import { createCloseup } from './ui/closeup.js';
 import { createBadges } from './art/badge.js';
 import { ACTIVITIES, placeBadges } from './world/activities.js';
@@ -29,6 +29,10 @@ import { createGallery } from './ui/gallery.js';
 import { createTreeDecorator } from './ui/tree-decorator.js';
 import { createShareModal } from './ui/share-modal.js';
 import { createSnowmanBuilder } from './ui/snowman-builder.js';
+import { createWishLetter } from './ui/wish-letter.js';
+import { createFortuneModal } from './ui/fortune-modal.js';
+import { createMinigameModal } from './ui/minigame-modal.js';
+import { createPipGuide } from './ui/pip-guide.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
 import { buildProfile } from './world/profile.js';
@@ -57,6 +61,7 @@ function start() {
   const params = new URLSearchParams(location.search);
   const showDebug = params.has('debug');
   const mockCommunity = params.get('mock') === '1';
+  const incomingWishId = (params.get('wish') || '').trim();
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const audio = createSoundEngine({ calm });
@@ -164,6 +169,12 @@ function start() {
 
   const titleCurtain = document.getElementById('title-curtain');
   const titleEnterBtn = titleCurtain ? titleCurtain.querySelector('[data-title-enter]') : null;
+  if (incomingWishId && titleEnterBtn) {
+    titleEnterBtn.textContent = 'เปิดจดหมายคำอวยพร 💌';
+  }
+  const incomingWishPromise = incomingWishId && typeof community.fetchTreeWishById === 'function'
+    ? community.fetchTreeWishById(incomingWishId).catch(() => null)
+    : null;
   const titleMutedBtn = titleCurtain ? titleCurtain.querySelector('[data-title-muted]') : null;
   const titleWishesEl = titleCurtain ? titleCurtain.querySelector('[data-title-wishes]') : null;
   const introSkipBtn = document.getElementById('intro-skip');
@@ -427,24 +438,63 @@ function start() {
     onPlayerMeet: () => audio.play('chime'),
   });
 
+  const wishLetter = createWishLetter(document.getElementById('wish-letter-modal'), {
+    community,
+    onReply() {
+      treeDecorator.open({ mode: 'wish', openForm: true });
+    },
+  });
+
+  const fortuneModal = createFortuneModal(document.getElementById('fortune-modal'), {
+    audio,
+    onOpenShare({ fortune }) {
+      shareModal.open({ fortune, mode: 'fortune' });
+    },
+    onDrawn() {
+      if (guide) guide.reactToActivity('fortune');
+    },
+  });
+
+  const minigameModal = createMinigameModal(document.getElementById('minigame-modal'), scene, {
+    community,
+    audio,
+    onGameOver() {
+      if (guide) guide.reactToActivity('rink');
+    },
+  });
+
+  const pipGuide = createPipGuide(document.getElementById('pip-guide-modal'), scene, {
+    onOpenTree: () => treeDecorator.open({ mode: 'wish' }),
+    onOpenFortune: () => fortuneModal.open(),
+    onOpenRink: () => minigameModal.open(),
+  });
+
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
     || shareModal.isOpen || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
-    || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera;
+    || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera
+    || wishLetter.isOpen || fortuneModal.isOpen || minigameModal.isOpen || pipGuide.isOpen;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
     snowman: () => snowmanBuilder.open(),
     board: memoryBoard.open,
-    home: () => bedroom.open(),
+    fortune: () => fortuneModal.open(),
+    rink: () => minigameModal.open(),
   };
-  hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => activity.objects
-    .map((objectId) => ({
+  hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => {
+    const open = actions[activity.id]
+      || (() => closeup.show(activity.title, scene.objects.find((o) => o.id === activity.objects[0])));
+    const badge = effects.badges.spots.find((s) => s.id === activity.id) || null;
+    if (activity.area && (!activity.objects || !activity.objects.length)) {
+      return [{ area: activity.area, badge, open }];
+    }
+    return activity.objects.map((objectId) => ({
       objectId,
-      badge: objectId === activity.badge.on ? effects.badges.spots.find((s) => s.id === activity.id) : null,
-      open: actions[activity.id]
-        || (() => closeup.show(activity.title, scene.objects.find((o) => o.id === objectId))),
-    }))));
+      badge: objectId === activity.badge.on ? badge : null,
+      open,
+    }));
+  }));
   const cameraButton = controls.querySelector('[data-action="camera"]');
   paintIcon(cameraButton.querySelector('canvas'), 'cameraBtn', 2);
   cameraButton.addEventListener('click', () => {
@@ -454,9 +504,9 @@ function start() {
   if (shutterCanvas) paintIcon(shutterCanvas, 'shutterCam', 2);
 
   const homeButton = controls.querySelector('[data-action="home"]');
-  paintHomeIcon(homeButton.querySelector('canvas'));
+  paintWardrobeIcon(homeButton.querySelector('canvas'));
   homeButton.addEventListener('click', () => {
-    if (!windowOpen() && !bedroom.isOpen) bedroom.open();
+    if (!windowOpen() && !bedroom.isOpen) bedroom.open({ wardrobe: true });
   });
 
   const finishNaming = (rawName) => {
@@ -473,6 +523,7 @@ function start() {
     returning: storage.onboarded,
     name: storage.name,
     deferred: isIntro(),
+    skipGreeting: Boolean(incomingWishId),
     onFirstHelloDone() {
       nameModal.open({
         mode: 'first',
@@ -512,6 +563,27 @@ function start() {
     if (controls) controls.classList.remove('intro-hidden');
     if (hudTopLeft) hudTopLeft.classList.remove('intro-hidden');
     if (guide && typeof guide.start === 'function') guide.start();
+    if (incomingWishId) {
+      try {
+        const cleanParams = new URLSearchParams(window.location.search);
+        cleanParams.delete('wish');
+        const qs = cleanParams.toString();
+        const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+        window.history.replaceState(null, '', nextUrl);
+      } catch { /* ignore */ }
+      if (incomingWishPromise) {
+        incomingWishPromise.then((wish) => {
+          if (wish) {
+            wishLetter.open(wish);
+          } else {
+            noticeModal.show(
+              'ไม่พบจดหมายคำอวยพร',
+              'คำอวยพรนี้อาจถูกลบไปแล้ว หรือลิงก์ไม่ถูกต้อง เชิญเดินเล่นในหมู่บ้านได้เลยนะ',
+            );
+          }
+        });
+      }
+    }
   };
 
   const startGlideIn = ({ muted = false } = {}) => {
@@ -610,12 +682,18 @@ function start() {
       // In photo mode, tapping the scene never opens windows, Pip or the card.
       if (photoMode.isActive) return;
       const onBubble = pipBubble.hit(x, y);
-      if (onBubble || tapsPip(x, y)) {
+      if (onBubble) {
         if (onBubble === 'skip') guide.skip();
-        else if (onBubble) guide.next();
-        else guide.tapPip();
+        else guide.next();
         stage.style.cursor = '';
         syncBubble();
+        return;
+      }
+      if (tapsPip(x, y)) {
+        if (typeof guide.dismiss === 'function') guide.dismiss();
+        stage.style.cursor = '';
+        syncBubble();
+        pipGuide.open();
         return;
       }
       const target = targetAt(x, y);
@@ -659,6 +737,15 @@ function start() {
       bedroom.update(dt);
       return;
     }
+    // Pause village tick while playing the 60fps Ice Rink minigame.
+    if (minigameModal.isOpen) {
+      eventBanner.hidden = true;
+      if (hudTopLeft) hudTopLeft.hidden = true;
+      closeAudioPopover();
+      visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
+      encounters.syncBubbles({ hidden: true, project: (v) => around(v, 11, 41, 0) });
+      return;
+    }
     if (introPhase === 'gliding' && glideStart) {
       glideElapsed += dt;
       const u = Math.min(1, glideElapsed / glideDuration);
@@ -676,6 +763,7 @@ function start() {
     if (photoMode.isActive || isIntro()) closeAudioPopover();
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);
+    if (fortuneModal.isOpen) fortuneModal.update(dt);
     const begin = performance.now();
     events.update(dt, { paused: windowOpen() || isIntro() });
     const eventState = events.state;
@@ -741,6 +829,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, shareModal, snowmanBuilder, profileCard,
+    wishLetter, fortuneModal, minigameModal, pipGuide,
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,

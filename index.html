@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.14.3">
+  <link rel="stylesheet" href="styles/main.css?v=0.15.0">
 </head>
 <body>
   <main id="stage">
@@ -35,7 +35,7 @@
 
   <nav id="controls" aria-label="Camera">
     <button type="button" data-action="camera" aria-label="ถ่ายรูป"><canvas width="13" height="9" aria-hidden="true"></canvas></button>
-    <button type="button" data-action="home" aria-label="เข้าห้องนอน"><canvas width="13" height="12" aria-hidden="true"></canvas></button>
+    <button type="button" data-action="home" aria-label="แต่งตัว"><canvas width="13" height="12" aria-hidden="true"></canvas></button>
     <button type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
     <button type="button" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
     <button type="button" data-action="recenter" aria-label="Center on the tree">&#9733;</button>
@@ -398,12 +398,12 @@
   <div id="bedroom" role="dialog" aria-modal="true" aria-labelledby="bedroom-title" lang="th" hidden>
     <header>
       <button type="button" class="room-button" data-leave>&#8592; หมู่บ้าน</button>
-      <h2 id="bedroom-title"><span class="visually-hidden" lang="en">My Bedroom</span><canvas aria-hidden="true"></canvas></h2>
-      <button type="button" class="room-button gold" data-wardrobe aria-expanded="false" aria-controls="wardrobe">แต่งตัว</button>
+      <h2 id="bedroom-title">แต่งตัว</h2>
+      <button type="button" class="room-button gold" data-wardrobe aria-expanded="true" aria-controls="wardrobe">เสร็จแล้ว</button>
     </header>
     <div class="room-body">
-      <div class="room-view"><canvas role="img" aria-label="ห้องนอนคริสต์มาส มีเตียง เตาผิง ต้นคริสต์มาส ตู้เสื้อผ้า และตัวละครของคุณ"></canvas></div>
-      <section id="wardrobe" class="wardrobe" aria-label="ตู้เสื้อผ้า" hidden>
+      <div class="room-view"><canvas role="img" aria-label="ตัวอย่างตัวละครของคุณ"></canvas></div>
+      <section id="wardrobe" class="wardrobe" aria-label="ตู้เสื้อผ้า">
         <div class="wardrobe-tabs"></div>
         <div class="wardrobe-options"></div>
       </section>
@@ -541,6 +541,127 @@
     </section>
   </div>
 
+  <div id="wish-letter-modal" class="modal" lang="th" hidden>
+    <section class="memory-window letter-window" role="dialog" aria-modal="true" aria-labelledby="wish-letter-title">
+      <header>
+        <h2 id="wish-letter-title">คำอวยพรคริสต์มาส 💌</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="letter-body">
+        <div class="letter-wax-seal" data-letter-icon aria-hidden="true"></div>
+        <article class="letter-card">
+          <p class="letter-to" data-letter-to hidden></p>
+          <p class="letter-msg" data-letter-msg></p>
+          <p class="letter-from" data-letter-from></p>
+        </article>
+        <div class="wish-reactions letter-reactions">
+          <span class="wish-reactions-label">ส่งกำลังใจให้คำอวยพรนี้</span>
+          <div class="wish-reactions-btns">
+            <button type="button" class="dialog-btn soft wish-react-btn" data-letter-react="heart" aria-pressed="false"><span aria-hidden="true">❤️</span><span class="wish-react-count" data-letter-react-count="heart">0</span></button>
+            <button type="button" class="dialog-btn soft wish-react-btn" data-letter-react="tree" aria-pressed="false"><span aria-hidden="true">🎄</span><span class="wish-react-count" data-letter-react-count="tree">0</span></button>
+            <button type="button" class="dialog-btn soft wish-react-btn" data-letter-react="sparkle" aria-pressed="false"><span aria-hidden="true">✨</span><span class="wish-react-count" data-letter-react-count="sparkle">0</span></button>
+          </div>
+        </div>
+        <div class="letter-actions">
+          <button type="button" class="dialog-btn gold letter-btn" data-letter-reply>เขียนคำอวยพรตอบกลับ</button>
+          <button type="button" class="dialog-btn soft letter-btn" data-letter-stroll>เดินเล่นในหมู่บ้าน</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="fortune-modal" class="modal" lang="th" hidden>
+    <section class="memory-window fortune-window" role="dialog" aria-modal="true" aria-labelledby="fortune-title">
+      <header>
+        <h2 id="fortune-title">ลูกแก้วหิมะทำนายปี 2027 🔮</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="fortune-body">
+        <div class="fortune-globe-col">
+          <span class="fortune-collection" data-fortune-count>สะสมแล้ว 0 / 30 ใบ</span>
+          <div class="fortune-canvas-wrap">
+            <canvas class="fortune-canvas" data-fortune-canvas width="180" height="200" role="img" aria-label="ลูกแก้วหิมะทำนายปี 2027"></canvas>
+          </div>
+          <button type="button" class="dialog-btn gold fortune-shake-btn" data-fortune-shake>เขย่าลูกแก้ว 🔮</button>
+        </div>
+        <div class="fortune-card-col">
+          <article class="fortune-card" data-fortune-card>
+            <p class="fortune-empty" data-fortune-empty>กดปุ่ม "เขย่าลูกแก้ว 🔮" เพื่อเปิดคำทำนายปี 2027 และลุ้นการ์ดระดับ SECRET 5%!</p>
+            <div class="fortune-result" data-fortune-result hidden>
+              <span class="fortune-rarity-badge" data-fortune-badge>COMMON</span>
+              <p class="fortune-sub-label">ฉายาปี 2026</p>
+              <h3 class="fortune-card-title" data-fortune-title></h3>
+              <p class="fortune-sub-label">คำทำนายปี 2027</p>
+              <p class="fortune-card-pred" data-fortune-prediction></p>
+              <div class="fortune-item-box">
+                <span class="fortune-item-label">ไอเทมนำโชค</span>
+                <strong class="fortune-item-value" data-fortune-item></strong>
+              </div>
+            </div>
+          </article>
+          <button type="button" class="dialog-btn fortune-share-btn" data-fortune-share disabled>แชร์การ์ดลงสตอรี่ (9:16)</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="minigame-modal" class="modal" lang="th" hidden>
+    <section class="memory-window mg-window" role="dialog" aria-modal="true" aria-labelledby="mg-title">
+      <header>
+        <h2 id="mg-title">รับของขวัญลานสเก็ต 30 วิ ⛸️</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="mg-body">
+        <div class="mg-stage-col">
+          <div class="mg-hud">
+            <span class="mg-pill">คะแนน: <strong data-mg-score>0</strong></span>
+            <span class="mg-pill">เวลา: <strong data-mg-time>30s</strong></span>
+            <span class="mg-hearts" data-mg-hearts aria-label="พลังชีวิต">❤️❤️❤️</span>
+          </div>
+          <canvas class="mg-canvas" data-mg-canvas width="320" height="380" role="img" aria-label="มินิเกมรับของขวัญบนลานสเก็ต"></canvas>
+          <div class="mg-controls">
+            <button type="button" class="dialog-btn soft mg-dir-btn" data-mg-left aria-label="เลื่อนซ้าย">◀</button>
+            <button type="button" class="dialog-btn soft mg-dir-btn" data-mg-right aria-label="เลื่อนขวา">▶</button>
+          </div>
+        </div>
+        <div class="mg-side-col">
+          <div class="mg-board-card">
+            <h3 class="mg-board-title">อันดับหมู่บ้าน</h3>
+            <ol class="mg-leaderboard" data-mg-leaderboard>
+              <li class="mg-lb-empty">กำลังโหลดอันดับ...</li>
+            </ol>
+          </div>
+          <p class="mg-best" data-mg-best>สถิติสูงสุดของฉัน: 0 คะแนน</p>
+          <p class="mg-status" data-mg-status aria-live="polite" hidden></p>
+          <button type="button" class="dialog-btn gold mg-start-btn" data-mg-start>เริ่มเกม</button>
+          <p class="mg-hint">🎁 +10 · ⭐ +30 · ⚪ -1 ❤️<br>ลากนิ้ว กด ◀ ▶ หรือใช้คีย์บอร์ด ← → / A D</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="pip-guide-modal" class="modal" lang="th" hidden>
+    <section class="memory-window dialog-window pip-guide-window" role="dialog" aria-modal="true" aria-labelledby="pip-guide-title">
+      <header>
+        <h2 id="pip-guide-title">ไกด์หมู่บ้าน — Pip</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="pip-guide-body">
+        <div class="pip-guide-intro">
+          <div class="pip-guide-avatar-wrap">
+            <canvas data-pip-guide-avatar width="48" height="64" aria-hidden="true"></canvas>
+          </div>
+          <p class="pip-guide-text">สวัสดี! เลือกกิจกรรมไฮไลต์ที่อยากไปได้เลยนะ</p>
+        </div>
+        <div class="pip-guide-actions">
+          <button type="button" class="dialog-btn gold pip-guide-btn" data-guide-tree>🎄 ต้นไม้คำอวยพร</button>
+          <button type="button" class="dialog-btn pip-guide-btn pip-guide-fortune" data-guide-fortune>🔮 ซุ้มลูกแก้ว 2027</button>
+          <button type="button" class="dialog-btn pip-guide-btn pip-guide-rink" data-guide-rink>⛸️ ลานสเก็ต 30 วิ</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="notice-modal" class="modal" lang="th" hidden>
     <section class="memory-window dialog-window" role="dialog" aria-modal="true" aria-labelledby="notice-title">
       <header><h2 id="notice-title"></h2></header>
@@ -557,6 +678,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.14.3"></script>
+  <script type="module" src="src/main.js?v=0.15.0"></script>
 </body>
 </html>

@@ -1,10 +1,13 @@
 // The activity points of the village, listed in one place. Each points at objects
-// that are really in the scene; tapping any of them, or the badge, starts it.
+// that are really in the scene (or an elliptical area like the ice rink); tapping
+// any of them, or the badge, starts it.
 // `badge.on` is the object the badge belongs to, and `dx`, `dy` move it from the
-// middle of that object's top edge (art pixels). Later phases can add to `view`.
+// middle of that object's top edge (art pixels). `badge.at` gives exact world coords.
 // `visit` marks the places the user's character walks to on its own (visits.js).
-// The house is left out: the walk area does not reach it.
-import { HOME } from './layout.js';
+import { ref } from '../config.js';
+import { RINK } from './layout.js';
+
+const rinkPos = ref(RINK.x, RINK.y);
 
 export const ACTIVITIES = [
   { id: 'tree', title: 'ต้นคริสต์มาส', view: true, visit: true, objects: ['giant-tree'],
@@ -13,13 +16,19 @@ export const ACTIVITIES = [
     badge: { on: 'snowman', dx: 0, dy: -9 } },
   { id: 'board', title: 'บอร์ดความทรงจำ', visit: true, objects: ['memory-board'],
     badge: { on: 'memory-board', dx: 0, dy: 10 } },
-  { id: 'home', title: 'บ้าน', objects: ['home-sign', HOME.buildingId],
-    badge: { on: 'home-sign', dx: 0, dy: -9 } },
+  { id: 'fortune', title: 'ซุ้มลูกแก้วทำนาย 2027', objects: ['gift-stall'],
+    badge: { on: 'gift-stall', dx: 0, dy: -6 } },
+  { id: 'rink', title: 'ลานสเก็ตน้ำแข็ง', objects: [],
+    area: { cx: rinkPos.x, cy: rinkPos.y, rx: RINK.rx / 2, ry: RINK.ry / 2 },
+    badge: { at: { x: rinkPos.x, y: rinkPos.y - 26 } } },
 ];
 
-// Where each badge goes, measured from the drawn pixels of its object.
+// Where each badge goes, measured from the drawn pixels of its object (or badge.at).
 export function placeBadges(objects) {
   return ACTIVITIES.map(({ id, badge }) => {
+    if (badge.at) {
+      return { id, x: Math.round(badge.at.x), y: Math.round(badge.at.y) };
+    }
     const o = objects.find((item) => item.id === badge.on);
     if (!o) throw new Error(`No scene object "${badge.on}"`);
     const { width, height } = o.image;

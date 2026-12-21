@@ -113,27 +113,48 @@
         <button type="button" class="tree-mode-tab" role="tab" data-tree-mode="deco" aria-selected="false">แต่งต้นไม้ของฉัน</button>
       </div>
       <div class="wish-body" data-tree-panel="wish">
-        <div class="wish-head">
-          <span class="wish-count" data-wish-count>คำอวยพรทั้งหมด 0 ดวง</span>
-          <button type="button" class="dialog-btn soft wish-refresh" data-wish-refresh>รีเฟรช</button>
-        </div>
-        <div class="wish-reader" data-wish-reader aria-live="polite">
-          <p class="wish-reader-empty">แตะของประดับด้านล่างเพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย</p>
-        </div>
-        <div class="wish-grid" data-wish-grid aria-label="คำอวยพรบนต้นคริสต์มาส"></div>
-        <form class="wish-form" data-wish-form novalidate>
-          <div class="wish-ornaments" data-wish-ornaments role="radiogroup" aria-label="เลือกของประดับ"></div>
-          <div class="wish-form-row">
-            <input type="text" class="name-input wish-input" data-wish-recipient maxlength="24" placeholder="ถึง... (ไม่บังคับ)" autocomplete="off">
-            <span class="wish-counter" data-wish-msg-count aria-live="polite">0/120</span>
+        <div class="wish-stage-col">
+          <div class="wish-stage-frame" data-wish-stage>
+            <canvas class="wish-stage-canvas" data-wish-stage-canvas role="img" aria-label="ต้นไม้คำอวยพรส่วนรวม"></canvas>
+            <div class="wish-ornament-layer" data-wish-grid aria-label="ของประดับคำอวยพรบนต้นคริสต์มาส"></div>
+            <span class="wish-stage-badge" data-wish-count>คำอวยพร 0 ดวง</span>
           </div>
-          <textarea class="name-input wish-textarea" data-wish-message rows="2" maxlength="120" placeholder="เขียนคำอวยพรคริสต์มาส..."></textarea>
+          <p class="wish-stage-hint" data-wish-hint>แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร</p>
+          <div class="wish-overflow" data-wish-overflow hidden aria-label="คำอวยพรเพิ่มเติม"></div>
+        </div>
+        <div class="wish-side-col">
+          <div class="wish-toolbar">
+            <button type="button" class="dialog-btn soft wish-tool-btn" data-wish-random>สุ่มอ่าน</button>
+            <button type="button" class="dialog-btn soft wish-tool-btn" data-wish-refresh>รีเฟรช</button>
+          </div>
+          <article class="wish-reader wish-tag-card" data-wish-reader aria-live="polite">
+            <p class="wish-reader-empty">แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย</p>
+          </article>
           <p class="wish-status" data-wish-status aria-live="polite" hidden></p>
-          <div class="wish-actions">
-            <button type="submit" class="dialog-btn gold wish-submit" data-wish-submit>แขวนคำอวยพร</button>
-            <button type="button" class="dialog-btn soft wish-delete" data-wish-delete hidden>ลบของฉัน</button>
-          </div>
-        </form>
+          <button type="button" class="dialog-btn gold wish-toggle-btn" data-wish-toggle aria-expanded="false">แขวนคำอวยพรของฉัน</button>
+          <form class="wish-form" data-wish-form novalidate hidden>
+            <div class="wish-field">
+              <span class="wish-field-label">เลือกของประดับ</span>
+              <div class="wish-ornaments" data-wish-ornaments role="radiogroup" aria-label="เลือกของประดับ"></div>
+            </div>
+            <div class="wish-field">
+              <label class="wish-field-label" for="wish-recipient-input">ถึง... (ไม่บังคับ)</label>
+              <input id="wish-recipient-input" type="text" class="name-input wish-input" data-wish-recipient maxlength="24" placeholder="เช่น ทุกคนในหมู่บ้าน" autocomplete="off">
+            </div>
+            <div class="wish-field">
+              <div class="wish-field-head">
+                <label class="wish-field-label" for="wish-message-input">คำอวยพร</label>
+                <span class="wish-counter" data-wish-msg-count aria-live="polite">0/120</span>
+              </div>
+              <textarea id="wish-message-input" class="name-input wish-textarea" data-wish-message rows="3" maxlength="120" placeholder="เขียนคำอวยพรคริสต์มาส..."></textarea>
+            </div>
+            <div class="wish-actions">
+              <button type="submit" class="dialog-btn gold wish-submit" data-wish-submit>แขวนคำอวยพร</button>
+              <button type="button" class="dialog-btn soft wish-cancel" data-wish-cancel>ยกเลิก</button>
+              <button type="button" class="dialog-btn soft wish-delete" data-wish-delete hidden>ลบของฉัน</button>
+            </div>
+          </form>
+        </div>
       </div>
       <div class="deco-body" data-tree-panel="deco" hidden>
         <div class="deco-preview"><canvas role="img" aria-label="ตัวอย่างต้นคริสต์มาสที่กำลังตกแต่ง"></canvas></div>

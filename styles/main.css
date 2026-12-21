@@ -1848,6 +1848,7 @@ html, body {
 }
 
 /* Shared Wish Tree inside #tree-modal (does not alter #snowman-modal) */
+.tree-window { max-width: 780px; max-height: 640px; }
 .tree-window [hidden] { display: none !important; }
 .tree-mode-tabs {
   flex: none;
@@ -1872,137 +1873,333 @@ html, body {
   background: #ffd35a;
   box-shadow: inset 0 0 0 2px #fff1b4;
 }
+
+/* 2-column responsive Wish Tree stage + Gift Tag reader */
 .wish-body {
   flex: 1 1 0;
   min-height: 0;
   margin-top: 8px;
+  display: grid;
+  grid-template-columns: minmax(220px, 46%) minmax(0, 54%);
+  gap: 12px;
+  overflow: hidden;
+}
+.wish-stage-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.wish-stage-frame {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 176 / 208;
+  max-height: 100%;
+  background: #0d1045;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px rgba(142, 242, 255, 0.25), 0 4px 12px rgba(6, 10, 34, 0.45);
+  overflow: hidden;
+}
+.wish-stage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: pixelated;
+}
+.wish-ornament-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wish-stage-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 9px;
+  font: 700 12px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: rgba(13, 16, 69, 0.82);
+  border: 2px solid #ffd35a;
+  box-shadow: 0 2px 0 rgba(6, 10, 34, 0.65);
+  pointer-events: none;
+}
+.wish-stage-hint {
+  font: 600 12px/1.25 system-ui, -apple-system, sans-serif;
+  color: #cfe0ff;
+  text-align: center;
+}
+.wish-overflow {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 2px 4px;
+}
+.memory-window .wish-overflow-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font: 700 11.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+  background: rgba(61, 86, 168, 0.72);
+  border: 2px solid #241639;
+  cursor: pointer;
+}
+.memory-window .wish-overflow-chip.own { background: rgba(142, 39, 66, 0.82); border-color: #ffd35a; }
+.memory-window .wish-overflow-chip[aria-pressed="true"] {
+  color: #241639;
+  background: #fff1b4;
+  border-color: #d23f4c;
+}
+.wish-chip-icon { width: 14px; height: 14px; image-rendering: pixelated; }
+
+/* Interactive hanging pixel ornaments on the tree */
+.memory-window .wish-node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(255, 241, 180, 0.42) 0%, rgba(255, 211, 90, 0.14) 55%, transparent 74%);
+  border: 0;
+  box-shadow: none;
+  border-radius: 50%;
+  transform-origin: 50% -6px;
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: wish-sway 3.2s ease-in-out infinite;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 1;
+}
+.memory-window .wish-node::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 2px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: rgba(255, 241, 180, 0.78);
+  pointer-events: none;
+}
+.memory-window .wish-node:active { transform: translate(-50%, -50%) scale(0.95); }
+.memory-window .wish-node.own {
+  background: radial-gradient(circle, rgba(255, 224, 120, 0.72) 0%, rgba(255, 196, 61, 0.28) 58%, transparent 78%);
+  box-shadow: 0 0 0 2px rgba(255, 211, 90, 0.92), 0 0 10px rgba(255, 211, 90, 0.72);
+  z-index: 2;
+}
+.memory-window .wish-node[aria-pressed="true"] {
+  background: radial-gradient(circle, rgba(255, 250, 220, 0.92) 0%, rgba(255, 211, 90, 0.48) 58%, transparent 80%);
+  box-shadow: 0 0 0 2px #fff8e6, 0 0 0 4px #ffd35a, 0 0 14px rgba(255, 241, 180, 0.95);
+  z-index: 4;
+}
+.wish-node-icon {
+  width: 22px;
+  height: 22px;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 2px rgba(6, 10, 34, 0.7));
+}
+.wish-node-name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  font: 700 10px/1.15 system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+  color: #fff8e6;
+  background: rgba(13, 16, 69, 0.86);
+  border: 1px solid rgba(255, 211, 90, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.memory-window .wish-node:hover .wish-node-name,
+.memory-window .wish-node:focus-visible .wish-node-name,
+.memory-window .wish-node[aria-pressed="true"] .wish-node-name,
+.memory-window .wish-node.own .wish-node-name { opacity: 1; }
+.memory-window .wish-node:focus-visible { outline: 2px solid #8ef2ff; outline-offset: 2px; }
+@keyframes wish-sway {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-3.5deg); }
+  50% { transform: translate(-50%, -50%) rotate(3.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-window .wish-node { animation: none; }
+}
+
+/* Right column: Toolbar, Christmas Gift Tag reader, CTA & collapsible form */
+.wish-side-col {
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-right: 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
-.wish-head {
+.wish-toolbar {
   flex: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
-.wish-count {
-  font: 700 14px/1.2 system-ui, -apple-system, sans-serif;
-  color: #fff1b4;
-}
-.memory-window .wish-refresh {
-  flex: none;
-  min-height: 34px;
-  padding: 4px 12px;
+.memory-window .wish-tool-btn {
+  min-height: 36px;
+  padding: 5px 12px;
   font: 700 13px/1.2 system-ui, -apple-system, sans-serif;
   color: #241639;
   background: #e6dcf5;
   border: 2px solid #241639;
   box-shadow: inset 0 0 0 1px #f4ecff, 0 2px 0 #241639;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.wish-reader {
+.memory-window .wish-tool-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Gift-Tag styled wish reader card */
+.wish-reader.wish-tag-card {
+  position: relative;
   flex: none;
-  min-height: 76px;
-  padding: 10px 12px;
+  min-height: 118px;
+  margin-top: 10px;
+  padding: 20px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: stretch;
+  gap: 7px;
+  text-align: left;
   background: #fff8e6;
   color: #241639;
   border: 3px solid #241639;
-  box-shadow: inset 0 0 0 2px #ffd35a;
+  box-shadow: 0 4px 0 rgba(8, 6, 30, 0.4);
   font-family: system-ui, -apple-system, sans-serif;
+}
+.wish-reader.wish-tag-card::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 2px dashed #c99272;
+  pointer-events: none;
+}
+.wish-reader.wish-tag-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #241639;
+  border: 3px solid #ffd35a;
+  box-shadow: inset 0 0 0 2px #8e2742;
+  pointer-events: none;
 }
 .wish-reader-empty {
   margin: auto 0;
-  text-align: center;
-  font-size: 13px;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.45;
   color: #5c4678;
 }
 .wish-reader-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  text-align: left;
 }
-.wish-reader-icon { font-size: 18px; line-height: 1; }
-.wish-reader-to { font-size: 13.5px; color: #8e2742; }
+.wish-reader-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: pixelated;
+}
+.wish-reader-to {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #8e2742;
+  text-align: left;
+}
 .wish-reader-msg {
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #241639;
+  text-align: left;
   word-break: break-word;
 }
 .wish-reader-from {
-  align-self: flex-end;
+  margin-top: 2px;
   font-size: 12.5px;
   font-weight: 700;
   color: #4a3970;
+  text-align: left;
 }
-.wish-grid {
-  flex: 1 1 auto;
-  min-height: 72px;
-  max-height: 180px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  grid-auto-rows: max-content;
-  gap: 6px;
-  padding: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: #141958;
-  border: 3px solid #241639;
+
+.wish-status {
+  font: 700 12.5px/1.3 system-ui, -apple-system, sans-serif;
+  color: #9ff5ff;
+  text-align: left;
 }
-.wish-empty {
-  grid-column: 1 / -1;
-  margin: 8px 0;
-  text-align: center;
-  font: 600 13px/1.35 system-ui, -apple-system, sans-serif;
-  color: #dfe8ff;
-}
-.memory-window .wish-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 58px;
-  padding: 6px 4px;
-  color: #fff8e6;
-  background: rgba(61, 86, 168, 0.55);
-  border: 2px solid #241639;
-  box-shadow: inset 0 0 0 1px rgba(142, 242, 255, 0.4);
-  cursor: pointer;
-  touch-action: pan-y;
-}
-.memory-window .wish-card.own {
-  background: rgba(142, 39, 66, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(255, 211, 90, 0.75);
-}
-.memory-window .wish-card[aria-pressed="true"] {
-  background: #fff1b4;
+.wish-status.error { color: #ff9aa6; }
+
+.memory-window .wish-toggle-btn {
+  flex: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: 700 15px/1.2 system-ui, -apple-system, sans-serif;
   color: #241639;
-  box-shadow: 0 0 0 2px #ffd35a, inset 0 0 0 2px #d23f4c;
+  background: #ffd35a;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fff1b4, 0 3px 0 #241639;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-.wish-card-icon { font-size: 20px; line-height: 1.1; }
-.wish-card-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 700 11.5px/1.2 system-ui, -apple-system, sans-serif;
-}
+
+/* Collapsible form (left-aligned inputs, counter paired with message) */
 .wish-form {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: rgba(29, 34, 114, 0.85);
+  gap: 8px;
+  padding: 10px;
+  background: rgba(29, 34, 114, 0.88);
   border: 3px solid #241639;
+  text-align: left;
+}
+.wish-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+.wish-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wish-field-label {
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  text-align: left;
 }
 .wish-ornaments {
   display: grid;
@@ -2010,10 +2207,11 @@ html, body {
   gap: 4px;
 }
 .memory-window .wish-orn-btn {
-  min-height: 36px;
-  padding: 2px;
-  font-size: 18px;
-  line-height: 1;
+  min-height: 38px;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: #141958;
   border: 2px solid #241639;
   box-shadow: inset 0 0 0 1px rgba(255, 248, 230, 0.25);
@@ -2023,47 +2221,53 @@ html, body {
   background: #fff1b4;
   box-shadow: 0 0 0 2px #ffd35a, inset 0 0 0 2px #d23f4c;
 }
-.wish-form-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.wish-orn-px {
+  width: 24px;
+  height: 24px;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: pixelated;
 }
-.wish-input,
-.wish-textarea {
+.wish-form .wish-input,
+.wish-form .wish-textarea {
   width: 100%;
-  padding: 6px 9px;
+  margin-top: 0;
+  padding: 7px 10px;
   font: 600 13.5px/1.35 system-ui, -apple-system, sans-serif;
+  text-align: left;
   color: #241639;
   background: #fff8e6;
   border: 2px solid #241639;
 }
-.wish-textarea { resize: none; }
+.wish-form .wish-textarea { resize: none; }
 .wish-counter {
   flex: none;
   font: 700 12px/1 system-ui, -apple-system, sans-serif;
   color: #fff1b4;
   white-space: nowrap;
 }
-.wish-status {
-  font: 700 12.5px/1.3 system-ui, -apple-system, sans-serif;
-  color: #9ff5ff;
-  text-align: center;
-}
-.wish-status.error { color: #ff9aa6; }
 .wish-actions {
   display: flex;
-  gap: 8px;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .memory-window .wish-submit {
-  flex: 1 1 auto;
-  max-width: 220px;
+  flex: 1 1 130px;
   min-height: 40px;
   padding: 6px 12px;
-  font: 700 14.5px/1.2 system-ui, -apple-system, sans-serif;
+  font: 700 14px/1.2 system-ui, -apple-system, sans-serif;
   color: #241639;
   background: #ffd35a;
   box-shadow: inset 0 0 0 2px #fff1b4, 0 3px 0 #241639;
+  cursor: pointer;
+}
+.memory-window .wish-cancel {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  font: 700 13.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #e6dcf5;
+  box-shadow: inset 0 0 0 2px #f4ecff, 0 3px 0 #241639;
   cursor: pointer;
 }
 .memory-window .wish-delete {
@@ -2076,9 +2280,25 @@ html, body {
   box-shadow: inset 0 0 0 2px #ffe8eb, 0 3px 0 #241639;
   cursor: pointer;
 }
-@media (max-height: 560px) {
-  .wish-grid { max-height: 112px; }
-  .wish-reader { min-height: 60px; padding: 7px 9px; }
+
+/* Mobile portrait stack layout */
+@media (max-width: 639px) {
+  .wish-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    overflow-y: auto;
+    align-content: start;
+    gap: 10px;
+  }
+  .wish-stage-frame {
+    max-width: 240px;
+  }
+  .wish-side-col {
+    overflow: visible;
+    padding-right: 0;
+  }
+  .memory-window .wish-node { width: 24px; height: 24px; }
+  .wish-node-icon { width: 20px; height: 20px; }
 }
 
 

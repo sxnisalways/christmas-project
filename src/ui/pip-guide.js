@@ -17,6 +17,7 @@ export function createPipGuide(root, scene, {
   onOpenTree = null,
   onOpenFortune = null,
   onOpenRink = null,
+  onOpenBakery = null,
 } = {}) {
   if (!root) {
     return { open() {}, close() {}, get isOpen() { return false; } };
@@ -25,6 +26,7 @@ export function createPipGuide(root, scene, {
   const treeBtn = root.querySelector('[data-guide-tree]');
   const fortuneBtn = root.querySelector('[data-guide-fortune]');
   const rinkBtn = root.querySelector('[data-guide-rink]');
+  const bakeryBtn = root.querySelector('[data-guide-bakery]');
 
   const modal = createModal(root);
 
@@ -58,6 +60,12 @@ export function createPipGuide(root, scene, {
     rinkBtn.addEventListener('click', () => {
       modal.close();
       if (onOpenRink) onOpenRink();
+    });
+  }
+  if (bakeryBtn) {
+    bakeryBtn.addEventListener('click', () => {
+      modal.close();
+      if (onOpenBakery) onOpenBakery();
     });
   }
 

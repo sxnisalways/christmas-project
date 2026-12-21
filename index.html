@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.15.2">
+  <link rel="stylesheet" href="styles/main.css?v=0.15.3">
 </head>
 <body>
   <main id="stage">
@@ -70,12 +70,10 @@
   <div id="visitor-labels" lang="th" aria-label="ชื่อผู้มาเยือนในหมู่บ้าน" hidden></div>
   <div id="encounter-bubbles" lang="th" aria-live="off" hidden></div>
 
-  <div id="pip-bubble" lang="th" role="group" aria-label="Pip" hidden>
-    <button type="button" class="pip-next"><span class="pip-name" aria-hidden="true">Pip</span><span class="pip-text" aria-live="polite"></span></button>
-    <button type="button" class="pip-skip">ข้าม</button>
-    <span class="pip-tail" aria-hidden="true"></span>
-  </div>
-  <div id="pip-safe" aria-hidden="true"></div>
+  <button type="button" id="pip-toast" class="pip-toast" lang="th" aria-live="polite" hidden>
+    <canvas class="pip-toast-avatar" data-pip-toast-avatar width="24" height="24" aria-hidden="true"></canvas>
+    <span class="pip-toast-text"></span>
+  </button>
   <p id="event-banner" lang="th" role="status" aria-live="polite" hidden></p>
 
   <div id="title-curtain" lang="th" role="dialog" aria-modal="true" aria-labelledby="title-curtain-heading">
@@ -165,15 +163,28 @@
   <button type="button" id="intro-skip" class="intro-skip-btn" lang="th" hidden>แตะเพื่อข้าม</button>
 
   <div id="photo-hud" lang="th" hidden>
+    <div class="photo-crop-overlay" data-photo-crop hidden aria-hidden="true">
+      <div class="photo-crop-frame" data-photo-crop-frame></div>
+    </div>
     <span class="vf-corner tl" aria-hidden="true"></span>
     <span class="vf-corner tr" aria-hidden="true"></span>
     <span class="vf-corner bl" aria-hidden="true"></span>
     <span class="vf-corner br" aria-hidden="true"></span>
-    <p class="photo-banner">โหมดถ่ายรูป: ลากและซูมเพื่อจัดมุม</p>
-    <div class="photo-bar">
-      <button type="button" class="dialog-btn soft photo-exit" data-photo-exit>ออก</button>
-      <button type="button" class="photo-shutter" data-photo-shutter aria-label="ถ่ายรูป"><canvas width="13" height="9" aria-hidden="true"></canvas></button>
-      <button type="button" class="dialog-btn soft photo-names-toggle" data-photo-names aria-pressed="true">ชื่อ: เปิด</button>
+    <p class="photo-banner">โหมดถ่ายรูป: ลากและซูมอิสระ</p>
+    <div class="photo-dock">
+      <div class="photo-filter-row" role="group" aria-label="ฟิลเตอร์สี">
+        <button type="button" class="photo-chip" data-photo-filter="normal" aria-pressed="true">ปกติ</button>
+        <button type="button" class="photo-chip" data-photo-filter="warm" aria-pressed="false">ฟิล์มอุ่น</button>
+        <button type="button" class="photo-chip" data-photo-filter="pastel" aria-pressed="false">พาสเทล</button>
+        <button type="button" class="photo-chip" data-photo-filter="bw" aria-pressed="false">ขาวดำ</button>
+      </div>
+      <div class="photo-action-row">
+        <button type="button" class="photo-act photo-exit" data-photo-exit>ออก</button>
+        <button type="button" class="photo-act" data-photo-frame aria-pressed="false">กรอบ: เต็มจอ</button>
+        <button type="button" class="photo-shutter" data-photo-shutter aria-label="ถ่ายรูป"><canvas width="13" height="9" aria-hidden="true"></canvas></button>
+        <button type="button" class="photo-act" data-photo-pose aria-pressed="false">ท่า: ปกติ</button>
+        <button type="button" class="photo-act photo-names-toggle" data-photo-names aria-pressed="true">ชื่อ: เปิด</button>
+      </div>
     </div>
   </div>
 
@@ -633,6 +644,45 @@
     </section>
   </div>
 
+  <div id="bakery-modal" class="modal" lang="th" hidden>
+    <section class="memory-window bk-window" role="dialog" aria-modal="true" aria-labelledby="bk-title">
+      <header>
+        <h2 id="bk-title">เสิร์ฟขนม Bakery 20 วิ 🥐</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="bk-body">
+        <div class="bk-stage-col">
+          <div class="bk-hud">
+            <span class="mg-pill">คะแนน: <strong data-bk-score>0</strong></span>
+            <span class="mg-pill">เวลา: <strong data-bk-time>20s</strong></span>
+            <span class="mg-pill bk-combo-pill" data-bk-combo>x1</span>
+          </div>
+          <canvas class="bk-canvas" data-bk-canvas width="320" height="270" role="img" aria-label="มินิเกมเสิร์ฟขนมร้านเบเกอรี่"></canvas>
+          <div class="bk-serve-row">
+            <button type="button" class="dialog-btn bk-serve-btn cocoa" data-bk-serve="cocoa" disabled>
+              <span aria-hidden="true">☕</span><span>โกโก้ร้อน</span>
+            </button>
+            <button type="button" class="dialog-btn bk-serve-btn ginger" data-bk-serve="gingerbread" disabled>
+              <span aria-hidden="true">🍪</span><span>คุกกี้ขิง</span>
+            </button>
+            <button type="button" class="dialog-btn bk-serve-btn cupcake" data-bk-serve="cupcake" disabled>
+              <span aria-hidden="true">🧁</span><span>คัพเค้ก</span>
+            </button>
+          </div>
+        </div>
+        <div class="bk-side-col">
+          <div class="bk-best-card">
+            <h3 class="bk-best-label">สถิติร้าน Bakery</h3>
+            <p class="bk-best" data-bk-best>สถิติสูงสุดของฉัน: 0 คะแนน</p>
+          </div>
+          <p class="mg-status" data-bk-status aria-live="polite" hidden></p>
+          <button type="button" class="dialog-btn gold mg-start-btn" data-bk-start>เริ่มเกม</button>
+          <p class="mg-hint">แตะเมนูให้ตรงออเดอร์ชาวบ้านให้ไวที่สุด!<br>คีย์บอร์ด: 1 โกโก้ร้อน · 2 คุกกี้ขิง · 3 คัพเค้ก</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="pip-guide-modal" class="modal" lang="th" hidden>
     <section class="memory-window dialog-window pip-guide-window" role="dialog" aria-modal="true" aria-labelledby="pip-guide-title">
       <header>
@@ -650,6 +700,7 @@
           <button type="button" class="dialog-btn gold pip-guide-btn" data-guide-tree>🎄 ต้นไม้คำอวยพร</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-fortune" data-guide-fortune>🔮 ซุ้มลูกแก้ว 2027</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-rink" data-guide-rink>⛸️ ลานสเก็ต 30 วิ</button>
+          <button type="button" class="dialog-btn pip-guide-btn pip-guide-bakery" data-guide-bakery>🥐 เสิร์ฟขนม Bakery 20 วิ</button>
         </div>
       </div>
     </section>
@@ -671,6 +722,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.15.2"></script>
+  <script type="module" src="src/main.js?v=0.15.3"></script>
 </body>
 </html>

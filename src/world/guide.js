@@ -14,16 +14,17 @@ const OUTFIT = {
 
 export const FIRST_HELLO = { text: 'สวัสดี! ฉันชื่อ Pip ยินดีต้อนรับสู่หมู่บ้านหิมะ ✨' };
 export const AFTER_DRESS = {
-  text: 'ลอง 3 กิจกรรมเด็ด: 1) แขวนคำอวยพรส่งให้เพื่อน 2) เขย่าลูกแก้ว 2027 ลุ้นใบ Secret 5% 3) แข่งรับของขวัญลานสเก็ต 30 วิ!',
-  mark: ['tree', 'fortune', 'rink'],
+  text: 'แตะตัว Pip เพื่อเปิดทางลัด 4 กิจกรรมเด่นได้เลย! ✨',
+  mark: ['tree', 'fortune', 'rink', 'bakery'],
 };
 
 export const GREETING = [FIRST_HELLO, AFTER_DRESS, OUTFIT];
 
 export const TIPS = [
-  { text: 'แตะ ✦ ที่ต้นคริสต์มาสเพื่อแขวนคำอวยพรและส่งเป็นจดหมายให้เพื่อนได้เลย 💌', mark: ['tree'] },
-  { text: 'แวะซุ้มตลาดคริสต์มาส เขย่าลูกแก้วทำนายปี 2027 ลุ้นใบ Secret 5%! 🔮', mark: ['fortune'] },
-  { text: 'ลองแข่งรับของขวัญบนลานสเก็ต 30 วิ ทำสถิติติดอันดับหมู่บ้านนะ ⛸️', mark: ['rink'] },
+  { text: 'แตะ ✦ ที่ต้นคริสต์มาสเพื่อแขวนคำอวยพรส่งให้เพื่อน 💌', mark: ['tree'] },
+  { text: 'แวะซุ้มลูกแก้วทำนายปี 2027 ลุ้นใบ Secret 5%! 🔮', mark: ['fortune'] },
+  { text: 'ลองแข่งรับของขวัญลานสเก็ต 30 วิ ทำสถิติหมู่บ้าน ⛸️', mark: ['rink'] },
+  { text: 'แวะร้าน Bakery เสิร์ฟขนม 20 วิ ทำคอมโบกัน! 🥐', mark: ['bakery'] },
   { text: 'แตะบอร์ดความทรงจำ ลองแปะรูปของฉันดูนะ', mark: ['board'] },
   OUTFIT,
 ];
@@ -39,10 +40,11 @@ const ACTIVITY_LINES = {
   tree: 'ต้นคริสต์มาสสวยขึ้นเยอะเลย! ลองส่งลิงก์คำอวยพรให้เพื่อนเปิดอ่านไหม?',
   fortune: 'ได้คำทำนายปี 2027 เด็ด ๆ ไหม? ลองแชร์การ์ดลงสตอรี่เลย!',
   rink: 'สเก็ตได้สุดยอดมาก! ลองทำลายสถิติอีกรอบไหม?',
+  bakery: 'เสิร์ฟขนมไวมาก! หอมกรุ่นไปทั้งหมู่บ้านเลย 🥐',
 };
 
-const SHOW_FOR = 6;        // seconds a line stays on screen without a tap
-const EVENT_SHOW_FOR = 4;  // shorter, non-intrusive comment for events
+const SHOW_FOR = 3.8;      // auto-fade top toast gently in ~3.8s
+const EVENT_SHOW_FOR = 3.5;
 const START_AFTER = 0.8;   // a quiet moment before Pip says hello
 const EVENT_COOLDOWN = 20; // minimum seconds between spontaneous event comments
 
@@ -109,7 +111,7 @@ export function createGuide({
     isGreeting = true;
     at = 0;
     wait = 0.4;
-    left = SHOW_FOR + 2;
+    left = SHOW_FOR;
   }
 
   function sayOnce(text, duration = EVENT_SHOW_FOR) {

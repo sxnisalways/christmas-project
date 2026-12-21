@@ -32,6 +32,7 @@ import { createSnowmanBuilder } from './ui/snowman-builder.js';
 import { createWishLetter } from './ui/wish-letter.js';
 import { createFortuneModal } from './ui/fortune-modal.js';
 import { createMinigameModal } from './ui/minigame-modal.js';
+import { createBakeryModal } from './ui/bakery-modal.js';
 import { createPipGuide } from './ui/pip-guide.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
@@ -351,12 +352,18 @@ function start() {
     previewRoot: document.getElementById('photo-preview'),
     fullRoot: document.getElementById('photo-full'),
     controls,
-    captureFrame: () => {
+    stage,
+    camera,
+    player: scene.player,
+    onSyncCamera: () => renderer.syncSize(),
+    captureFrame: (opts = {}) => {
       audio.play('shutter');
       return renderer.capture(scene, effects, lastTime, {
         eventState: events.state,
-        showNames: photoMode.showNames,
+        showNames: opts.showNames !== undefined ? opts.showNames : photoMode.showNames,
         playerName: storage.name,
+        filter: opts.filter || 'normal',
+        frame: opts.frame || 'full',
       });
     },
     getPlayerName: () => storage.name,
@@ -465,23 +472,33 @@ function start() {
     },
   });
 
+  const bakeryModal = createBakeryModal(document.getElementById('bakery-modal'), scene, {
+    audio,
+    onGameOver() {
+      if (guide) guide.reactToActivity('bakery');
+    },
+  });
+
   const pipGuide = createPipGuide(document.getElementById('pip-guide-modal'), scene, {
     onOpenTree: () => treeDecorator.open({ mode: 'wish' }),
     onOpenFortune: () => fortuneModal.open(),
     onOpenRink: () => minigameModal.open(),
+    onOpenBakery: () => bakeryModal.open(),
   });
 
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
     || shareModal.isOpen || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
     || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera
-    || wishLetter.isOpen || fortuneModal.isOpen || minigameModal.isOpen || pipGuide.isOpen;
+    || wishLetter.isOpen || fortuneModal.isOpen || minigameModal.isOpen || bakeryModal.isOpen
+    || pipGuide.isOpen;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
     board: memoryBoard.open,
     fortune: () => fortuneModal.open(),
     rink: () => minigameModal.open(),
+    bakery: () => bakeryModal.open(),
   };
   hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => {
     const open = actions[activity.id]
@@ -620,8 +637,8 @@ function start() {
   if (titleEnterBtn) titleEnterBtn.addEventListener('click', () => startGlideIn({ muted: false }));
   if (titleMutedBtn) titleMutedBtn.addEventListener('click', () => startGlideIn({ muted: true }));
   if (introSkipBtn) introSkipBtn.addEventListener('click', () => finishIntro());
-  const pipBubble = createPipBubble(document.getElementById('pip-bubble'),
-    { homeButton, controls, guide });
+  const pipBubble = createPipBubble(document.getElementById('pip-toast'),
+    { homeButton, controls, guide, pipSprite: scene.pip.cleanFrames.stand });
   // A rectangle of the world, given in art px, as it appears on screen.
   const onScreen = (x0, y0, x1, y1) => {
     const box = stage.getBoundingClientRect();
@@ -738,8 +755,8 @@ function start() {
       bedroom.update(dt);
       return;
     }
-    // Pause village tick while playing the 60fps Ice Rink minigame.
-    if (minigameModal.isOpen) {
+    // Pause village tick while playing the 60fps Ice Rink or Bakery minigame.
+    if (minigameModal.isOpen || bakeryModal.isOpen) {
       eventBanner.hidden = true;
       if (hudTopLeft) hudTopLeft.hidden = true;
       closeAudioPopover();
@@ -830,7 +847,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, shareModal, snowmanBuilder, profileCard,
-    wishLetter, fortuneModal, minigameModal, pipGuide,
+    wishLetter, fortuneModal, minigameModal, bakeryModal, pipGuide,
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,

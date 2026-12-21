@@ -19,12 +19,17 @@ function paintElf({ turn = 0, blink = false, bubble = true, mood = 'normal' } = 
   const cx = 14;
   const hy = 24;
 
-  // Speech bubble (omitted in photo mode)
+  // Compact "?" bubble above Pip (omitted in photo mode)
   if (bubble) {
-    s.rect(8, 2, 12, 7, PAL.white);
-    s.rect(7, 3, 14, 5, PAL.white);
+    s.rect(10, 1, 8, 8, PAL.white);
+    s.rect(9, 2, 10, 6, PAL.white);
     s.rect(13, 9, 2, 2, PAL.white);
-    for (const x of [10, 13, 16]) s.rect(x, 5, 2, 2, '#4a3a8a');
+    // Crisp dark "?" glyph
+    s.rect(12, 2, 4, 1, '#4a3a8a');
+    s.px(15, 3, '#4a3a8a');
+    s.rect(13, 4, 2, 1, '#4a3a8a');
+    s.px(13, 5, '#4a3a8a');
+    s.px(13, 7, '#4a3a8a');
   }
 
   // Striped stockings and curled shoes

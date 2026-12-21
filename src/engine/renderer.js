@@ -6,8 +6,90 @@
 // erased from the villager, so the cached scene (and its glow) shows through.
 import { CONFIG } from '../config.js';
 import { paintRing } from '../art/ring.js';
+import { fillCenteredText } from '../ui/canvas-text.js';
 
 const SKY_INTERVAL = 0.28;   // seconds
+
+// WebKit/iPad Safari-safe pixel filter (never relies on ctx.filter).
+function applyPhotoFilter(canvas, filterId) {
+  if (!filterId || filterId === 'normal') return canvas;
+  const g = canvas.getContext('2d');
+  const { width, height } = canvas;
+  const img = g.getImageData(0, 0, width, height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const gr = d[i + 1];
+    const b = d[i + 2];
+    if (filterId === 'warm') {
+      d[i] = Math.min(255, Math.round(r * 1.08 + gr * 0.06 + 10));
+      d[i + 1] = Math.min(255, Math.round(r * 0.04 + gr * 1.0 + 4));
+      d[i + 2] = Math.max(0, Math.round(b * 0.82 - 4));
+    } else if (filterId === 'pastel') {
+      d[i] = Math.min(255, Math.round(r * 0.86 + 32));
+      d[i + 1] = Math.min(255, Math.round(gr * 0.86 + 26));
+      d[i + 2] = Math.min(255, Math.round(b * 0.88 + 30));
+    } else if (filterId === 'bw') {
+      const l = 0.299 * r + 0.587 * gr + 0.114 * b;
+      const v = Math.max(0, Math.min(255, Math.round((l - 128) * 1.14 + 128)));
+      d[i] = v;
+      d[i + 1] = v;
+      d[i + 2] = v;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function cropCanvasToAspect(srcCanvas, frameMode) {
+  if (!frameMode || frameMode === 'full') return srcCanvas;
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  let cw = sw;
+  let ch = sh;
+  if (frameMode === '1:1') {
+    const size = Math.min(sw, sh);
+    cw = size;
+    ch = size;
+  } else if (frameMode === '9:16') {
+    cw = Math.min(sw, Math.round((sh * 9) / 16));
+    ch = Math.min(sh, Math.round((cw * 16) / 9));
+  } else {
+    return srcCanvas;
+  }
+  const sx = Math.round((sw - cw) / 2);
+  const sy = Math.round((sh - ch) / 2);
+  const out = document.createElement('canvas');
+  out.width = cw;
+  out.height = ch;
+  const g = out.getContext('2d', { alpha: false });
+  g.imageSmoothingEnabled = false;
+  g.drawImage(srcCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
+  return out;
+}
+
+function drawPixelHeart(g, cx, cy) {
+  const x = Math.round(cx - 4);
+  const y = Math.round(cy - 4);
+  g.fillStyle = '#241639';
+  g.fillRect(x + 1, y, 2, 1);
+  g.fillRect(x + 5, y, 2, 1);
+  g.fillRect(x, y + 1, 8, 4);
+  g.fillRect(x + 1, y + 5, 6, 1);
+  g.fillRect(x + 2, y + 6, 4, 1);
+  g.fillRect(x + 3, y + 7, 2, 1);
+
+  g.fillStyle = '#ff4d72';
+  g.fillRect(x + 1, y + 1, 2, 2);
+  g.fillRect(x + 5, y + 1, 2, 2);
+  g.fillRect(x + 1, y + 2, 6, 2);
+  g.fillRect(x + 2, y + 4, 4, 1);
+  g.fillRect(x + 3, y + 5, 2, 1);
+
+  g.fillStyle = '#ffd0dc';
+  g.fillRect(x + 1, y + 1, 1, 1);
+  g.fillRect(x + 2, y + 2, 1, 1);
+}
 
 export class Renderer {
   constructor(canvases, camera) {
@@ -63,7 +145,7 @@ export class Renderer {
     this.fx.clearRect(0, 0, w, h);
     effects.lights.drawLive(this.fx, left, top, w, h, time);
     if (!clean) effects.badges.draw(this.fx, left, top, time);
-    this.drawActors(scene, left, top, w, h, clean);
+    this.drawActors(scene, left, top, w, h, clean, time);
     if (!clean && effects.visitMark) effects.visitMark.draw(this.fx, left, top);
     effects.particles.draw(this.fx, left, top, w, h);
     if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState, { scene, clean });
@@ -73,7 +155,13 @@ export class Renderer {
 
   // Captures the current viewport at art resolution without UI markers (badges,
   // visit mark, or Pip's speech icon); character aura rings stay visible.
-  capture(scene, effects, time, { eventState = null, showNames = false, playerName = '' } = {}) {
+  capture(scene, effects, time, {
+    eventState = null,
+    showNames = false,
+    playerName = '',
+    filter = 'normal',
+    frame = 'full',
+  } = {}) {
     const { left, top, viewW: w, viewH: h, scale, dpr } = this.camera;
     const storm = eventState && eventState.id === 'snowstorm' ? eventState.strength : 0;
     const out = document.createElement('canvas');
@@ -96,7 +184,7 @@ export class Renderer {
     g.drawImage(this.canvases[1], 0, 0);
     this.fx.clearRect(0, 0, w, h);
     effects.lights.drawLive(this.fx, left, top, w, h, time);
-    this.drawActors(scene, left, top, w, h, true);
+    this.drawActors(scene, left, top, w, h, true, time);
     effects.particles.draw(this.fx, left, top, w, h);
     if (effects.eventsFx) effects.eventsFx.draw(this.fx, left, top, w, h, eventState, { scene, clean: true });
     effects.snow.draw(this.fx, left, top, w, h, scale === 1 && dpr > 1 ? 2 : 1, storm);
@@ -104,7 +192,8 @@ export class Renderer {
     if (showNames) {
       this.drawNameTags(g, scene, left, top, w, h, playerName);
     }
-    return out;
+    applyPhotoFilter(out, filter);
+    return cropCanvasToAspect(out, frame);
   }
 
   // Draws small pixel-styled translucent name tags above the player and
@@ -124,7 +213,6 @@ export class Renderer {
     g.save();
     g.imageSmoothingEnabled = false;
     g.font = '700 8px system-ui, -apple-system, sans-serif';
-    g.textAlign = 'center';
     g.textBaseline = 'middle';
 
     const placed = [];
@@ -157,14 +245,14 @@ export class Renderer {
       g.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
 
       g.fillStyle = '#fff8e6';
-      g.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
+      fillCenteredText(g, text, bx + bw / 2, by + bh / 2 + 0.5, bw - 2);
     }
     g.restore();
   }
 
   // Each villager is composed on a small canvas of its own and only redone when
   // it moves or changes pose, so standing villagers cost one blit per frame.
-  drawActors(scene, left, top, w, h, clean = false) {
+  drawActors(scene, left, top, w, h, clean = false, time = 0) {
     const { size, list } = scene.actors;
     const pad = 3;
     const sw = size.w + pad * 2;
@@ -179,7 +267,14 @@ export class Renderer {
       const x = Math.round(a.x) - size.ax - pad;
       const y = Math.round(a.y) - size.ay - pad;
       if (x - left > w || y - top > h || x + sw < left || y + sh < top) continue;
-      const key = `${x},${y},${a.frame},${a.flip},${a.rev || 0},${clean ? 1 : 0}`;
+      const pose = a === scene.player && a.photoPose ? a.photoPose : 'normal';
+      const drawFrame = pose === 'wave' && Math.sin(time * 7) > 0 && a.frames && a.frames.stepA
+        ? 'stepA'
+        : a.frame;
+      const poseDy = pose === 'wave' || pose === 'heart'
+        ? -Math.round(Math.abs(Math.sin(time * 5.5)) * 2)
+        : 0;
+      const key = `${x},${y},${drawFrame},${a.flip},${a.rev || 0},${clean ? 1 : 0}`;
       let cached = this.sprites.get(a);
       if (!cached) {
         const canvas = document.createElement('canvas');
@@ -190,13 +285,25 @@ export class Renderer {
       }
       if (cached.key !== key) {
         cached.key = key;
-        this.composeActor(cached.canvas.getContext('2d'), scene, a, x, y, pad, clean);
+        this.composeActor(cached.canvas.getContext('2d'), scene, a, x, y, pad, clean, drawFrame);
       }
-      this.fx.drawImage(cached.canvas, x - left, y - top);
+      this.fx.drawImage(cached.canvas, x - left, y - top + poseDy);
+      if (pose === 'heart') {
+        const bob = Math.round(Math.sin(time * 4.5) * 1.5);
+        drawPixelHeart(this.fx, Math.round(a.x - left), Math.round(a.y - top - 46 + bob + poseDy));
+      } else if (pose === 'wave') {
+        const sx = Math.round(a.x - left + 12);
+        const sy = Math.round(a.y - top - 28 + Math.round(Math.sin(time * 9) * 2) + poseDy);
+        this.fx.fillStyle = '#ffd35a';
+        this.fx.fillRect(sx - 1, sy, 3, 1);
+        this.fx.fillRect(sx, sy - 1, 1, 3);
+        this.fx.fillStyle = '#fffdf2';
+        this.fx.fillRect(sx, sy, 1, 1);
+      }
     }
   }
 
-  composeActor(g, scene, a, x, y, pad, clean = false) {
+  composeActor(g, scene, a, x, y, pad, clean = false, frameOverride = null) {
     const { size } = scene.actors;
     const { width: sw, height: sh } = g.canvas;
     g.imageSmoothingEnabled = false;
@@ -214,7 +321,8 @@ export class Renderer {
       g.scale(-1, 1);
     }
     const frames = clean && a.cleanFrames ? a.cleanFrames : a.frames;
-    g.drawImage(frames[a.frame], pad, pad);
+    const useFrame = frameOverride && frames[frameOverride] ? frameOverride : a.frame;
+    g.drawImage(frames[useFrame], pad, pad);
     g.restore();
     g.globalCompositeOperation = 'destination-out';
     for (const o of scene.objects) {

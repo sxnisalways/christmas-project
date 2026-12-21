@@ -11,6 +11,12 @@ export class Camera {
     this.dpr = 1;
     this.viewW = 1;      // visible area in art pixels
     this.viewH = 1;
+    this.photoMode = false;
+  }
+
+  setPhotoMode(active) {
+    this.photoMode = Boolean(active);
+    this.applyZoom();
   }
 
   resize(cssW, cssH, dpr) {
@@ -29,14 +35,16 @@ export class Camera {
   // Never zoom out so far that the view is wider than the world, or mostly sky.
   get minScale() {
     const { world, maxSkyAbove, zoom } = CONFIG;
+    const extraOut = this.photoMode ? 1 : 0;
     return Math.max(1, Math.ceil(this.cssW * this.dpr / world.w),
-      Math.ceil(this.cssH * this.dpr / (world.h + maxSkyAbove)),
-      this.baseScale - zoom.out);
+      Math.ceil(this.cssH * this.dpr / (world.h + maxSkyAbove + (this.photoMode ? 140 : 0))),
+      this.baseScale - zoom.out - extraOut);
   }
 
   applyZoom() {
     const lowest = Math.min(0, this.minScale - this.baseScale);
-    this.zoomStep = Math.min(CONFIG.zoom.in, Math.max(lowest, this.zoomStep));
+    const highest = this.photoMode ? CONFIG.zoom.in + 2 : CONFIG.zoom.in;
+    this.zoomStep = Math.min(highest, Math.max(lowest, this.zoomStep));
     this.scale = this.baseScale + this.zoomStep;
     this.viewW = Math.ceil(this.cssW * this.dpr / this.scale);
     this.viewH = Math.ceil(this.cssH * this.dpr / this.scale);
@@ -47,8 +55,8 @@ export class Camera {
     const before = this.scale;
     this.zoomStep += delta;
     this.applyZoom();
-    // While the player has not panned, keep the framing centred on the village.
-    if (this.isHome) this.goHome();
+    // While the player has not panned (outside photo mode), keep centred on the village.
+    if (this.isHome && !this.photoMode) this.goHome();
     return this.scale !== before;
   }
 
@@ -99,9 +107,10 @@ export class Camera {
     this.x = this.viewW >= world.w
       ? world.w / 2
       : Math.min(world.w - halfW, Math.max(halfW, this.x));
-    // Never scroll past the bottom of the world. Sky may extend above it.
+    // Never scroll past the bottom of the world. Sky may extend above it (more in photo mode).
     const bottom = world.h - this.viewH / 2;
-    this.y = Math.min(bottom, Math.max(Math.min(horizon, bottom), this.y));
+    const topLimit = this.photoMode ? horizon - 140 : horizon;
+    this.y = Math.min(bottom, Math.max(Math.min(topLimit, bottom), this.y));
   }
 
   // Top-left of the view in whole art pixels, so sprites never shimmer.

@@ -80,6 +80,19 @@ export class Camera {
     this.goHome();
   }
 
+  setView(x, y, zoomStep = null) {
+    const prevScale = this.scale;
+    this.isHome = false;
+    if (zoomStep !== null) {
+      this.zoomStep = zoomStep;
+      this.applyZoom();
+    }
+    this.x = x;
+    this.y = y;
+    this.clamp();
+    return this.scale !== prevScale;
+  }
+
   clamp() {
     const { world, horizon } = CONFIG;
     const halfW = this.viewW / 2;

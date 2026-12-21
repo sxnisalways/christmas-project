@@ -161,12 +161,41 @@ function start() {
     },
   };
 
+  const titleCurtain = document.getElementById('title-curtain');
+  const titleEnterBtn = titleCurtain ? titleCurtain.querySelector('[data-title-enter]') : null;
+  const titleMutedBtn = titleCurtain ? titleCurtain.querySelector('[data-title-muted]') : null;
+  const titleWishesEl = titleCurtain ? titleCurtain.querySelector('[data-title-wishes]') : null;
+  const introSkipBtn = document.getElementById('intro-skip');
+  let introPhase = titleCurtain ? 'title' : 'done'; // 'title' | 'gliding' | 'done'
+  const isIntro = () => introPhase !== 'done';
+  let glideStart = null;
+  let glideElapsed = 0;
+  let glideDuration = 1.6;
+  let skipListener = null;
+
+  const giantTreeObj = scene.objects.find((o) => o.id === 'giant-tree');
+  const titleFocus = giantTreeObj
+    ? { x: giantTreeObj.x + 82, y: giantTreeObj.y + 106 }
+    : { x: CONFIG.focus.x, y: CONFIG.focus.y };
+
+  const applyTitleFraming = () => {
+    const wideZoom = Math.max(camera.minScale - camera.baseScale, -1);
+    camera.setView(titleFocus.x, titleFocus.y, wideZoom);
+    renderer.syncSize();
+  };
+
+  if (isIntro()) {
+    if (controls) controls.classList.add('intro-hidden');
+    if (hudTopLeft) hudTopLeft.classList.add('intro-hidden');
+  }
+
   const resize = () => {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     if (!w || !h) return;
     camera.resize(w, h, window.devicePixelRatio || 1);
-    renderer.syncSize();
+    if (introPhase === 'title') applyTitleFraming();
+    else renderer.syncSize();
   };
   resize();
   window.addEventListener('resize', resize);
@@ -432,6 +461,7 @@ function start() {
   guide = createGuide({
     returning: storage.onboarded,
     name: storage.name,
+    deferred: isIntro(),
     onFirstHelloDone() {
       nameModal.open({
         mode: 'first',
@@ -440,6 +470,72 @@ function start() {
       });
     },
   });
+
+  // Live Title Curtain stats & Camera Glide-In
+  if (titleWishesEl && typeof community.fetchTreeWishes === 'function') {
+    community.fetchTreeWishes({ limit: 60 })
+      .then((rows) => {
+        if (titleWishesEl && Array.isArray(rows) && rows.length > 0) {
+          titleWishesEl.textContent = `คำอวยพรบนต้นไม้ ${rows.length} ดวง`;
+          titleWishesEl.hidden = false;
+        }
+      })
+      .catch(() => {});
+  }
+
+  const detachSkip = () => {
+    if (skipListener) {
+      stage.removeEventListener('pointerdown', skipListener);
+      skipListener = null;
+    }
+    if (introSkipBtn) introSkipBtn.hidden = true;
+  };
+
+  const finishIntro = () => {
+    if (introPhase === 'done') return;
+    introPhase = 'done';
+    detachSkip();
+    if (titleCurtain) titleCurtain.hidden = true;
+    const scaleChanged = camera.setView(scene.player.x, scene.player.y - 16, 0);
+    if (scaleChanged) renderer.syncSize();
+    if (controls) controls.classList.remove('intro-hidden');
+    if (hudTopLeft) hudTopLeft.classList.remove('intro-hidden');
+    if (guide && typeof guide.start === 'function') guide.start();
+  };
+
+  const startGlideIn = ({ muted = false } = {}) => {
+    if (introPhase !== 'title') return;
+    if (muted) {
+      audio.setMuted(true);
+    } else {
+      if (audio.muted) audio.setMuted(false);
+      audio.fadeIn(1.2);
+      audio.unlock();
+      audio.play('chime');
+      syncAudioUi();
+    }
+    if (titleCurtain) {
+      titleCurtain.classList.add('leaving');
+      setTimeout(() => {
+        if (titleCurtain) titleCurtain.hidden = true;
+      }, 350);
+    }
+    if (calm) {
+      finishIntro();
+      return;
+    }
+    introPhase = 'gliding';
+    glideStart = { x: camera.x, y: camera.y, zoomStep: camera.zoomStep };
+    glideElapsed = 0;
+    glideDuration = storage.onboarded ? 0.8 : 1.6;
+    if (introSkipBtn) introSkipBtn.hidden = false;
+    skipListener = () => finishIntro();
+    stage.addEventListener('pointerdown', skipListener, { once: true });
+  };
+
+  if (titleEnterBtn) titleEnterBtn.addEventListener('click', () => startGlideIn({ muted: false }));
+  if (titleMutedBtn) titleMutedBtn.addEventListener('click', () => startGlideIn({ muted: true }));
+  if (introSkipBtn) introSkipBtn.addEventListener('click', () => finishIntro());
   const pipBubble = createPipBubble(document.getElementById('pip-bubble'),
     { homeButton, controls, guide });
   // A rectangle of the world, given in art px, as it appears on screen.
@@ -489,7 +585,7 @@ function start() {
     if (!line) return pipBubble.sync({ line });
     return pipBubble.sync({
       line,
-      covered: windowOpen() || bedroom.isOpen || photoMode.isActive,
+      covered: windowOpen() || bedroom.isOpen || photoMode.isActive || isIntro(),
       anchor: pipRect(),
       // The sign over the character's head must stay clear too.
       keepOff: [around(scene.player, 15, walker.looking ? 53 : 40, 6)],
@@ -517,12 +613,12 @@ function start() {
         target.open();
       }
     },
-    isBlocked: () => windowOpen() || bedroom.isOpen,
+    isBlocked: () => windowOpen() || bedroom.isOpen || isIntro(),
   });
   // Mouse users get a hand cursor over anything that can be clicked.
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
-    if (photoMode.isActive) {
+    if (photoMode.isActive || isIntro()) {
       stage.style.cursor = '';
       return;
     }
@@ -552,23 +648,36 @@ function start() {
       bedroom.update(dt);
       return;
     }
-    if (hudTopLeft) hudTopLeft.hidden = photoMode.isActive;
-    if (photoMode.isActive) closeAudioPopover();
+    if (introPhase === 'gliding' && glideStart) {
+      glideElapsed += dt;
+      const u = Math.min(1, glideElapsed / glideDuration);
+      const e = u < 0.5 ? 4 * u * u * u : 1 - ((-2 * u + 2) ** 3) / 2;
+      const tx = scene.player.x;
+      const ty = scene.player.y - 16;
+      const nextX = glideStart.x + (tx - glideStart.x) * e;
+      const nextY = glideStart.y + (ty - glideStart.y) * e;
+      const targetZoom = u >= 0.45 ? 0 : glideStart.zoomStep;
+      const scaleChanged = camera.setView(nextX, nextY, targetZoom);
+      if (scaleChanged) renderer.syncSize();
+      if (u >= 1) finishIntro();
+    }
+    if (hudTopLeft) hudTopLeft.hidden = photoMode.isActive || isIntro();
+    if (photoMode.isActive || isIntro()) closeAudioPopover();
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);
     const begin = performance.now();
-    events.update(dt, { paused: windowOpen() });
+    events.update(dt, { paused: windowOpen() || isIntro() });
     const eventState = events.state;
     if (eventState.id !== lastEventId) {
       lastEventId = eventState.id;
-      if (eventState.id && !windowOpen() && !photoMode.isActive) {
+      if (eventState.id && !windowOpen() && !photoMode.isActive && !isIntro()) {
         guide.reactToEvent(eventState.id);
         if (eventState.id === 'santa' || eventState.id === 'meteor' || eventState.id === 'aurora') {
           audio.play(eventState.id);
         }
       }
     }
-    const showBanner = Boolean(eventState.banner && !windowOpen() && !photoMode.isActive);
+    const showBanner = Boolean(eventState.banner && !windowOpen() && !photoMode.isActive && !isIntro());
     eventBanner.hidden = !showBanner;
     if (showBanner && eventBanner.textContent !== eventState.banner) {
       eventBanner.textContent = eventState.banner;
@@ -586,15 +695,15 @@ function start() {
     effects.particles.update(dt);
     effects.eventsFx.update(dt, eventState);
     effects.snow.update(dt, storm);
-    renderer.draw(scene, effects, time, { clean: photoMode.isActive, eventState });
+    renderer.draw(scene, effects, time, { clean: photoMode.isActive || isIntro(), eventState });
     visitorPanel.syncLabels({
-      hidden: windowOpen() || (photoMode.isActive && !photoMode.showNames),
-      interactive: !photoMode.isActive,
+      hidden: windowOpen() || isIntro() || (photoMode.isActive && !photoMode.showNames),
+      interactive: !photoMode.isActive && !isIntro(),
       project: (v) => around(v, 11, 41, 0),
       self: photoMode.isActive && photoMode.showNames ? { actor: scene.player, name: storage.name } : null,
     });
     encounters.syncBubbles({
-      hidden: photoMode.isActive || windowOpen(),
+      hidden: photoMode.isActive || windowOpen() || isIntro(),
       project: (v) => around(v, 11, 41, 0),
     });
     cost += performance.now() - begin;

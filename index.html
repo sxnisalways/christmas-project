@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/main.css?v=0.14.0">
 </head>
 <body>
   <main id="stage">
@@ -77,6 +77,20 @@
   </div>
   <div id="pip-safe" aria-hidden="true"></div>
   <p id="event-banner" lang="th" role="status" aria-live="polite" hidden></p>
+
+  <div id="title-curtain" lang="th" role="dialog" aria-modal="true" aria-labelledby="title-curtain-heading">
+    <div class="title-vignette" aria-hidden="true"></div>
+    <div class="title-panel">
+      <h1 id="title-curtain-heading" class="title-heading">Christmas Wonderland</h1>
+      <p class="title-tagline">แวะมาเดินเล่น แขวนคำอวยพร และเก็บภาพความทรงจำ</p>
+      <p class="title-stats" data-title-wishes hidden></p>
+      <div class="title-actions">
+        <button type="button" class="dialog-btn gold title-enter-btn" data-title-enter>เข้าสู่หมู่บ้าน ✨</button>
+        <button type="button" class="title-mute-btn" data-title-muted>เข้าแบบปิดเสียง</button>
+      </div>
+    </div>
+  </div>
+  <button type="button" id="intro-skip" class="intro-skip-btn" lang="th" hidden>แตะเพื่อข้าม</button>
 
   <div id="photo-hud" lang="th" hidden>
     <span class="vf-corner tl" aria-hidden="true"></span>
@@ -438,6 +452,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/main.js?v=0.14.0"></script>
 </body>
 </html>

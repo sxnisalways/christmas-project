@@ -15,8 +15,8 @@ const OUTFIT = {
 
 export const FIRST_HELLO = { text: 'สวัสดี! ฉันชื่อ Pip' };
 export const AFTER_DRESS = {
-  text: 'ลองแตะจุดที่มี ✦ ดูนะ',
-  mark: ['tree', 'snowman', 'board', 'home'],
+  text: 'ยินดีต้อนรับ! ไปแขวนคำอวยพรแรกบนต้นไม้กัน ✨',
+  mark: ['tree'],
 };
 
 export const GREETING = [FIRST_HELLO, AFTER_DRESS, OUTFIT];
@@ -46,11 +46,12 @@ const EVENT_SHOW_FOR = 4;  // shorter, non-intrusive comment for events
 const START_AFTER = 0.8;   // a quiet moment before Pip says hello
 const EVENT_COOLDOWN = 20; // minimum seconds between spontaneous event comments
 
-export function createGuide({ returning = false, name = 'Little Star', onFirstHelloDone = null } = {}) {
+export function createGuide({ returning = false, name = 'Little Star', onFirstHelloDone = null, deferred = false } = {}) {
   const initialQueue = returning
     ? [{ text: `ยินดีต้อนรับกลับมา ${name}!` }]
     : [FIRST_HELLO];
 
+  let started = !deferred;
   let queue = initialQueue;
   let isGreeting = true;
   let pendingOnboarding = !returning;
@@ -61,7 +62,7 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
   let eventCooldown = 0;
 
   const waiting = () => queue !== null && wait > 0;
-  const line = () => (queue === null || waiting() ? null : queue[at]);
+  const line = () => (!started || queue === null || waiting() ? null : queue[at]);
 
   function finishQueue() {
     queue = null;
@@ -118,6 +119,7 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
     get greeting() { return isGreeting && queue !== null && !waiting(); },
     next,
     skip: finishQueue,
+    start() { started = true; },
     showAfterDress,
     reactToEvent,
     reactToActivity,
@@ -137,6 +139,7 @@ export function createGuide({ returning = false, name = 'Little Star', onFirstHe
     },
     // `seen` is false while the bubble cannot be seen; the clock then waits.
     update(dt, seen) {
+      if (!started) return;
       if (eventCooldown > 0) eventCooldown = Math.max(0, eventCooldown - dt);
       if (waiting()) wait -= dt;
       else if (queue !== null && seen) {

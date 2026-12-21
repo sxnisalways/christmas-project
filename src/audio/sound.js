@@ -90,6 +90,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
   let unlocked = false;
   let resumePromise = null;
   let pendingSfx = null; // { kind, at } single-slot to avoid stale SFX pile-up
+  let pendingFadeInSec = 0;
   let melodyTimer = null;
   let crackleTimer = null;
   let songIndex = 0;
@@ -109,12 +110,32 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     if (!ctx || !master) return;
     const now = ctx.currentTime;
     const target = muted ? 0 : volume;
-    master.gain.setTargetAtTime(target, now, 0.04);
+    if (pendingFadeInSec > 0 && !muted && ctx.state === 'running') {
+      const fadeSec = pendingFadeInSec;
+      pendingFadeInSec = 0;
+      if (typeof master.gain.cancelScheduledValues === 'function') {
+        master.gain.cancelScheduledValues(now);
+      }
+      if (typeof master.gain.setValueAtTime === 'function') {
+        master.gain.setValueAtTime(0.001, now);
+      }
+      master.gain.setTargetAtTime(target, now, fadeSec / 3);
+    } else {
+      master.gain.setTargetAtTime(target, now, 0.04);
+    }
     if (windGain && windFilter) {
       const windLevel = indoors ? 0.02 : (0.05 + stormLevel * 0.18);
       windGain.gain.setTargetAtTime(windLevel, now, 0.2);
       windFilter.frequency.setTargetAtTime(indoors ? 260 : (460 + stormLevel * 420), now, 0.2);
     }
+  }
+
+  function fadeIn(seconds = 1.2) {
+    if (muted) return false;
+    pendingFadeInSec = Math.max(0.1, Number(seconds) || 1.2);
+    unlock();
+    if (ctx && ctx.state === 'running') applyGains();
+    return true;
   }
 
   function createNoiseBuffer(audioCtx) {
@@ -500,6 +521,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     get unlocked() { return unlocked; },
     get state() { return ctx ? ctx.state : 'idle'; },
     unlock,
+    fadeIn,
     setMuted,
     toggleMute() { setMuted(!muted); },
     setVolume,

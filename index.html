@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.15.6">
+  <link rel="stylesheet" href="styles/main.css?v=0.15.8">
 </head>
 <body>
   <main id="stage">
@@ -688,6 +688,37 @@
     </section>
   </div>
 
+  <div id="stack-modal" class="modal" lang="th" hidden>
+    <section class="memory-window mg-window stack-window" role="dialog" aria-modal="true" aria-labelledby="stack-title">
+      <header>
+        <h2 id="stack-title">ซ้อนกล่องของขวัญ 🎁</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="mg-body">
+        <div class="mg-stage-col">
+          <div class="mg-hud">
+            <span class="mg-pill">ชั้นที่: <strong data-stack-floors>0</strong></span>
+            <span class="mg-pill stack-perfect-pill" data-stack-perfect hidden>PERFECT x2</span>
+          </div>
+          <canvas class="mg-canvas stack-canvas" data-stack-canvas width="320" height="380" role="img" aria-label="มินิเกมซ้อนกล่องของขวัญ"></canvas>
+          <button type="button" class="dialog-btn soft stack-drop-btn" data-stack-drop disabled>แตะจอ หรือกด Space เพื่อวางกล่อง</button>
+        </div>
+        <div class="mg-side-col">
+          <div class="mg-board-card">
+            <h3 class="mg-board-title">อันดับหมู่บ้าน</h3>
+            <ol class="mg-leaderboard" data-stack-leaderboard>
+              <li class="mg-lb-empty">กำลังโหลดอันดับ...</li>
+            </ol>
+          </div>
+          <p class="mg-best" data-stack-best>สถิติสูงสุดของฉัน: 0 ชั้น</p>
+          <p class="mg-status" data-stack-status aria-live="polite" hidden></p>
+          <button type="button" class="dialog-btn gold mg-start-btn" data-stack-start>เริ่มเกม</button>
+          <p class="mg-hint">วางให้ตรงขอบ (±5px) = PERFECT!<br>ติด PERFECT 3 ครั้งติด ได้โบนัสขยายกล่อง ✨</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="pip-guide-modal" class="modal" lang="th" hidden>
     <section class="memory-window dialog-window pip-guide-window" role="dialog" aria-modal="true" aria-labelledby="pip-guide-title">
       <header>
@@ -706,6 +737,7 @@
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-fortune" data-guide-fortune>🔮 ซุ้มลูกแก้ว 2027</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-rink" data-guide-rink>⛸️ ลานสเก็ต 30 วิ</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-bakery" data-guide-bakery>🥐 เสิร์ฟขนม Bakery 20 วิ</button>
+          <button type="button" class="dialog-btn pip-guide-btn pip-guide-stack" data-guide-stack>🎁 ซ้อนกล่องของขวัญ</button>
         </div>
       </div>
     </section>
@@ -727,6 +759,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.15.6"></script>
+  <script type="module" src="src/main.js?v=0.15.8"></script>
 </body>
 </html>

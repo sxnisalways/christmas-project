@@ -3366,6 +3366,11 @@ html, body {
   background: #b85c2e;
   box-shadow: inset 0 0 0 2px #ffd38a, 0 3px 0 #241639;
 }
+.memory-window .pip-guide-stack {
+  color: #fff8e6;
+  background: #b83254;
+  box-shadow: inset 0 0 0 2px #ff9eb5, 0 3px 0 #241639;
+}
 
 /* v0.15.3: Compact Top-Center Pip Toast (never blocks central Christmas tree) */
 .pip-toast {
@@ -3673,4 +3678,36 @@ html, body {
   .bk-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bk-canvas, .bk-hud, .bk-serve-row { max-width: 300px; }
   .memory-window .bk-serve-btn { min-height: 50px; font-size: 12px; }
+}
+
+/* v0.15.8: Gift Tower Stack Minigame Modal */
+#stack-modal { z-index: 12; }
+.stack-canvas {
+  touch-action: none;
+  cursor: pointer;
+}
+.stack-perfect-pill {
+  color: #241639;
+  background: linear-gradient(180deg, #fff6c2 0%, #ffd35a 70%, #e5a020 100%);
+  border-color: #fffdf2;
+  box-shadow: 0 0 10px rgba(255, 211, 90, 0.72);
+  font-weight: 800;
+}
+.memory-window .stack-drop-btn {
+  width: 100%;
+  max-width: 320px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: 800 13.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #e6dcf5;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #fff8ff, 0 3px 0 #241639;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .stack-drop-btn:disabled { opacity: 0.55; cursor: default; }
+.memory-window .stack-drop-btn:active:not(:disabled) { transform: translateY(2px); }
+@media (max-width: 639px) {
+  .memory-window .stack-drop-btn { max-width: 260px; font-size: 12.5px; }
 }

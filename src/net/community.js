@@ -16,6 +16,7 @@ export const WISH_KEY = 'cw.v1.wish';
 export const WISH_REACTION_KEY = 'cw.v1.wish_reactions';
 export const WISH_REACTION_EMOJIS = ['heart', 'tree', 'sparkle'];
 export const MINIGAME_BEST_KEY = 'cw.v1.minigame_best';
+export const STACK_BEST_KEY = 'cw.v1.stack_best';
 export const MAX_WISH_RECIPIENT = 24;
 export const MAX_WISH_MESSAGE = 120;
 export const WISH_ORNAMENTS = ['star', 'bell', 'gift', 'flake', 'bauble', 'heart'];
@@ -26,6 +27,14 @@ const MOCK_MINIGAME_SCORES = [
   { player_id: 'mock-winter', player_name: 'Winter', best_score: 160, updated_at: '2026-12-20T12:00:00Z' },
   { player_id: 'mock-cookie', player_name: 'Cookie', best_score: 130, updated_at: '2026-12-20T10:45:00Z' },
   { player_id: 'mock-noel', player_name: 'Noel', best_score: 100, updated_at: '2026-12-20T09:20:00Z' },
+];
+
+const MOCK_STACK_SCORES = [
+  { player_id: 'mock-merry', player_name: 'Merry', best_floors: 22, updated_at: '2026-12-20T14:30:00Z' },
+  { player_id: 'mock-snowy', player_name: 'Snowy', best_floors: 18, updated_at: '2026-12-20T13:15:00Z' },
+  { player_id: 'mock-winter', player_name: 'Winter', best_floors: 15, updated_at: '2026-12-20T12:00:00Z' },
+  { player_id: 'mock-cookie', player_name: 'Cookie', best_floors: 12, updated_at: '2026-12-20T10:45:00Z' },
+  { player_id: 'mock-noel', player_name: 'Noel', best_floors: 9, updated_at: '2026-12-20T09:20:00Z' },
 ];
 
 function readLocalBestScore() {
@@ -47,6 +56,34 @@ function writeLocalBestScore(score, playerName = '') {
     window.localStorage.setItem(MINIGAME_BEST_KEY, JSON.stringify({
       v: 1,
       bestScore: Math.max(0, Math.floor(Number(score) || 0)),
+      playerName: sanitizeName(playerName),
+      updatedAt: new Date().toISOString(),
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readLocalBestStackFloors() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(STACK_BEST_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    const val = Number(parsed && parsed.bestFloors);
+    return Number.isFinite(val) && val > 0 ? Math.min(999, Math.floor(val)) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLocalBestStackFloors(floors, playerName = '') {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    window.localStorage.setItem(STACK_BEST_KEY, JSON.stringify({
+      v: 1,
+      bestFloors: Math.max(0, Math.min(999, Math.floor(Number(floors) || 0))),
       playerName: sanitizeName(playerName),
       updatedAt: new Date().toISOString(),
     }));
@@ -525,14 +562,20 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let wishesTableMissing = false;
   let reactionsTableMissing = false;
   let minigameTableMissing = false;
+  let stackTableMissing = false;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
   let mockBoard = null;
   let mockWishes = null;
   let mockReactions = null;
   let mockMinigameScores = null;
+  let mockStackScores = null;
   const ensureMockMinigameScores = () => {
     if (!mockMinigameScores) mockMinigameScores = MOCK_MINIGAME_SCORES.map((s) => ({ ...s }));
     return mockMinigameScores;
+  };
+  const ensureMockStackScores = () => {
+    if (!mockStackScores) mockStackScores = MOCK_STACK_SCORES.map((s) => ({ ...s }));
+    return mockStackScores;
   };
   const ensureMockBoard = () => {
     if (!mockBoard) mockBoard = buildMockBoardPosts();
@@ -606,6 +649,14 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         }
         if (!minigameTableMissing) {
           client.rest(`minigame_scores?player_id=eq.${encodeURIComponent(client.userId)}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=minimal' },
+            body: { player_name: censorText(sanitizeName(storage.name)) || 'Little Star', updated_at: new Date().toISOString() },
+            keepalive,
+          }).catch(() => {});
+        }
+        if (!stackTableMissing) {
+          client.rest(`stack_scores?player_id=eq.${encodeURIComponent(client.userId)}`, {
             method: 'PATCH',
             headers: { Prefer: 'return=minimal' },
             body: { player_name: censorText(sanitizeName(storage.name)) || 'Little Star', updated_at: new Date().toISOString() },
@@ -1180,6 +1231,120 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     }
   }
 
+  async function fetchStackLeaderboard({ limit = 5 } = {}) {
+    const localBest = readLocalBestStackFloors();
+    const selfName = censorText(sanitizeName(storage.name)) || 'Little Star';
+    const localOnly = () => ({
+      leaderboard: localBest > 0
+        ? [{ playerId: 'local-self', playerName: selfName, bestFloors: localBest, isSelf: true }]
+        : [],
+      myBest: localBest,
+      source: 'local',
+    });
+
+    if (mode === 'mock') {
+      const rows = ensureMockStackScores().slice();
+      if (localBest > 0) {
+        const idx = rows.findIndex((r) => r.player_id === 'mock-self');
+        if (idx >= 0) {
+          rows[idx] = { ...rows[idx], player_name: selfName, best_floors: Math.max(rows[idx].best_floors, localBest) };
+        } else {
+          rows.push({ player_id: 'mock-self', player_name: selfName, best_floors: localBest, updated_at: new Date().toISOString() });
+        }
+      }
+      rows.sort((a, b) => (b.best_floors - a.best_floors) || String(a.updated_at || '').localeCompare(String(b.updated_at || '')));
+      const selfRow = rows.find((r) => r.player_id === 'mock-self');
+      return {
+        leaderboard: rows.slice(0, limit).map((r) => ({
+          playerId: String(r.player_id),
+          playerName: censorText(sanitizeName(r.player_name)) || 'Little Star',
+          bestFloors: Math.max(0, Math.min(999, Math.floor(Number(r.best_floors) || 0))),
+          isSelf: r.player_id === 'mock-self',
+        })),
+        myBest: Math.max(localBest, selfRow ? selfRow.best_floors : 0),
+        source: 'mock',
+      };
+    }
+
+    if (mode !== 'supabase' || !client || stackTableMissing) {
+      return localOnly();
+    }
+
+    try {
+      const selfId = client.userId;
+      const rows = await client.rest(
+        `stack_scores?select=player_id,player_name,best_floors,updated_at&order=best_floors.desc,updated_at.asc&limit=${limit}`,
+        { auth: false },
+      );
+      if (!Array.isArray(rows)) return localOnly();
+      let remoteSelfBest = 0;
+      const leaderboard = rows.map((r) => {
+        const pid = String(r.player_id || '');
+        const bestFloors = Math.max(0, Math.min(999, Math.floor(Number(r.best_floors) || 0)));
+        const isSelf = Boolean(selfId && pid === selfId);
+        if (isSelf) remoteSelfBest = Math.max(remoteSelfBest, bestFloors);
+        return {
+          playerId: pid,
+          playerName: censorText(sanitizeName(r.player_name)) || 'Little Star',
+          bestFloors,
+          isSelf,
+        };
+      });
+      return { leaderboard, myBest: Math.max(localBest, remoteSelfBest), source: 'supabase' };
+    } catch (err) {
+      if (isMissingTableError(err)) stackTableMissing = true;
+      return localOnly();
+    }
+  }
+
+  async function submitStackScore(rawFloors) {
+    const floors = Math.max(0, Math.min(999, Math.floor(Number(rawFloors) || 0)));
+    const prevBest = readLocalBestStackFloors();
+    if (floors <= prevBest) {
+      return { ok: true, isNewBest: false, bestFloors: prevBest, source: 'unchanged' };
+    }
+    const cleanName = censorText(sanitizeName(storage.name)) || 'Little Star';
+    writeLocalBestStackFloors(floors, cleanName);
+
+    if (mode === 'mock') {
+      const rows = ensureMockStackScores();
+      const idx = rows.findIndex((r) => r.player_id === 'mock-self');
+      const entry = {
+        player_id: 'mock-self',
+        player_name: cleanName,
+        best_floors: floors,
+        updated_at: new Date().toISOString(),
+      };
+      if (idx >= 0) rows[idx] = entry;
+      else rows.push(entry);
+      return { ok: true, isNewBest: true, bestFloors: floors, source: 'mock' };
+    }
+
+    if (mode !== 'supabase' || !client || stackTableMissing) {
+      return { ok: true, isNewBest: true, bestFloors: floors, source: 'local' };
+    }
+
+    try {
+      await client.ensureSession();
+      const uid = client.userId;
+      if (!uid) return { ok: true, isNewBest: true, bestFloors: floors, source: 'local' };
+      await client.rest('stack_scores?on_conflict=player_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: {
+          player_id: uid,
+          player_name: cleanName,
+          best_floors: floors,
+          updated_at: new Date().toISOString(),
+        },
+      });
+      return { ok: true, isNewBest: true, bestFloors: floors, source: 'supabase' };
+    } catch (err) {
+      if (isMissingTableError(err)) stackTableMissing = true;
+      return { ok: true, isNewBest: true, bestFloors: floors, source: 'local' };
+    }
+  }
+
   function enableMock(customVisitors = null) {
     mode = 'mock';
     if (Array.isArray(customVisitors)) mockPlayers = customVisitors;
@@ -1211,6 +1376,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     toggleWishReaction,
     fetchMinigameLeaderboard,
     submitMinigameScore,
+    fetchStackLeaderboard,
+    submitStackScore,
     enableMock,
   };
 }

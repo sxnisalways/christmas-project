@@ -18,6 +18,8 @@ export const ACTIVITIES = [
     badge: { on: 'gift-stall', dx: 0, dy: -6 } },
   { id: 'bakery', title: 'ร้านเบเกอรี่', objects: ['bakery'],
     badge: { on: 'bakery', dx: 0, dy: -6 } },
+  { id: 'stack', title: 'ซ้อนกล่องของขวัญ', objects: ['market-hut'],
+    badge: { on: 'market-hut', dx: 0, dy: -6 } },
   { id: 'rink', title: 'ลานสเก็ตน้ำแข็ง', objects: [],
     area: { cx: rinkPos.x, cy: rinkPos.y, rx: RINK.rx / 2, ry: RINK.ry / 2 },
     badge: { at: { x: rinkPos.x, y: rinkPos.y - 26 } } },

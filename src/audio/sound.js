@@ -558,6 +558,19 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     window.addEventListener('keydown', onUserGesture, { passive: true });
   }
 
+  function playPerfectCombo(combo = 1) {
+    if (muted) return false;
+    if (!unlocked || !ctx || ctx.state !== 'running') unlock();
+    if (!ctx || ctx.state !== 'running') return false;
+    const scale = [72, 74, 76, 79, 81, 84, 86, 88, 91, 96];
+    const idx = Math.max(0, Math.min(scale.length - 1, Math.floor(Number(combo) || 1) - 1));
+    const t = ctx.currentTime + 0.01;
+    const note = scale[idx];
+    playBellNote(midiToHz(note), t, 0.34, 0.36, sfxGain);
+    playBellNote(midiToHz(Math.min(100, note + 7)), t + 0.055, 0.28, 0.24, sfxGain);
+    return true;
+  }
+
   return {
     get muted() { return muted; },
     get volume() { return volume; },
@@ -570,6 +583,7 @@ export function createSoundEngine({ store = null, calm = false } = {}) {
     setVolume,
     setEnvironment,
     play,
+    playPerfectCombo,
     onChange(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

@@ -280,35 +280,16 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   g.fillStyle = '#5c4678';
   fillCenteredText(g, `— ${displayName}`, STORY_W / 2, cardY + cardH - 34, cardW - 60);
 
-  // 9. Bottom invite text (vector 4-point stars + Safari-safe centering)
+  // 9. Bottom invite text (vector 4-point stars + Safari-safe centering, clean space below for IG link sticker)
   const inviteText = 'แวะมาแขวนคำอวยพรด้วยกันนะ';
+  const inviteY = 1110;
   g.textBaseline = 'middle';
   g.font = '700 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = '#fff1b4';
-  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1084, STORY_W - 140);
+  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, inviteY, STORY_W - 140);
   const inviteHalfW = inviteDrawW / 2;
-  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1084, 8, 2.5, '#ffd35a');
-  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1084, 8, 2.5, '#ffd35a');
-
-  const stickW = 410;
-  const stickH = 82;
-  const stickX = Math.round((STORY_W - stickW) / 2);
-  const stickY = 1122;
-  g.save();
-  g.fillStyle = 'rgba(255, 248, 230, 0.14)';
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.fill();
-  g.setLineDash([10, 8]);
-  g.strokeStyle = 'rgba(255, 211, 90, 0.85)';
-  g.lineWidth = 3;
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.stroke();
-  g.restore();
-
-  g.textBaseline = 'middle';
-  g.font = '700 22px system-ui, -apple-system, sans-serif';
-  g.fillStyle = 'rgba(255, 248, 230, 0.92)';
-  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
+  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, inviteY, 8, 2.5, '#ffd35a');
+  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, inviteY, 8, 2.5, '#ffd35a');
 
   return targetCanvas;
 }
@@ -516,32 +497,14 @@ function drawPineSilhouette(g, cx, baseY, h, color) {
 
 function drawBottomInviteAndSticker(g, { accentColor = '#ffd35a', textColor = '#fff1b4' } = {}) {
   const inviteText = 'มาเขย่าลูกแก้วทำนายปี 2027 กัน';
+  const inviteY = 1112;
   g.textBaseline = 'middle';
   g.font = '700 24px system-ui, -apple-system, sans-serif';
   g.fillStyle = textColor;
-  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1084, STORY_W - 140);
+  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, inviteY, STORY_W - 140);
   const inviteHalfW = inviteDrawW / 2;
-  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1084, 8, 2.5, accentColor);
-  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1084, 8, 2.5, accentColor);
-
-  const stickW = 430;
-  const stickH = 82;
-  const stickX = Math.round((STORY_W - stickW) / 2);
-  const stickY = 1124;
-  g.save();
-  g.fillStyle = 'rgba(255, 248, 230, 0.14)';
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.fill();
-  g.setLineDash([10, 8]);
-  g.strokeStyle = accentColor;
-  g.lineWidth = 3;
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.stroke();
-  g.restore();
-
-  g.font = '700 22px system-ui, -apple-system, sans-serif';
-  g.fillStyle = 'rgba(255, 248, 230, 0.94)';
-  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
+  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, inviteY, 8, 2.5, accentColor);
+  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, inviteY, 8, 2.5, accentColor);
 }
 
 function drawFortuneHeader(g) {

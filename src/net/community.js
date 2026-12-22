@@ -20,6 +20,14 @@ export const STACK_BEST_KEY = 'cw.v1.stack_best';
 export const MAX_WISH_RECIPIENT = 24;
 export const MAX_WISH_MESSAGE = 120;
 export const WISH_ORNAMENTS = ['star', 'bell', 'gift', 'flake', 'bauble', 'heart'];
+export const WISH_ALIASES = [
+  'ซานต้าลับ 🎅',
+  'เอลฟ์ลับ 🧝',
+  'กวางแอบส่อง 🦌',
+  'ตุ๊กตาหิมะ ⛄',
+  'คุกกี้ขิง 🍪',
+  'ใครสักคน 👀',
+];
 
 const MOCK_MINIGAME_SCORES = [
   { player_id: 'mock-merry', player_name: 'Merry', best_score: 240, updated_at: '2026-12-20T14:30:00Z' },
@@ -243,9 +251,11 @@ const MOCK_TREE_WISHES = [
 ];
 
 function normalizeWishRow(row) {
+  const name = censorText(sanitizeName(row.nickname || row.name));
   return {
     userId: String(row.user_id || row.userId || ''),
-    name: censorText(sanitizeName(row.nickname || row.name)),
+    name,
+    anonymous: Boolean(row.anonymous) || WISH_ALIASES.includes(name),
     ornament: sanitizeWishOrnament(row.ornament),
     recipient: censorText(sanitizeWishRecipient(row.recipient)),
     message: censorText(sanitizeWishMessage(row.message)),
@@ -281,6 +291,7 @@ function writeLocalWish(wish) {
       v: 1,
       userId: wish.userId,
       name: wish.name,
+      anonymous: Boolean(wish.anonymous),
       ornament: wish.ornament,
       recipient: wish.recipient,
       message: wish.message,
@@ -640,12 +651,16 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
           keepalive,
         }).catch(() => {});
         if (!wishesTableMissing) {
-          client.rest(`tree_wishes?user_id=eq.${encodeURIComponent(client.userId)}`, {
-            method: 'PATCH',
-            headers: { Prefer: 'return=minimal' },
-            body: { nickname: storage.name, updated_at: new Date().toISOString() },
-            keepalive,
-          }).catch(() => {});
+          const savedWish = readLocalWish();
+          const isDisguised = Boolean(savedWish && (savedWish.anonymous || WISH_ALIASES.includes(savedWish.name)));
+          if (!isDisguised) {
+            client.rest(`tree_wishes?user_id=eq.${encodeURIComponent(client.userId)}`, {
+              method: 'PATCH',
+              headers: { Prefer: 'return=minimal' },
+              body: { nickname: storage.name, updated_at: new Date().toISOString() },
+              keepalive,
+            }).catch(() => {});
+          }
         }
         if (!minigameTableMissing) {
           client.rest(`minigame_scores?player_id=eq.${encodeURIComponent(client.userId)}`, {
@@ -917,11 +932,15 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     }
   }
 
-  async function publishTreeWish({ ornament = 'star', recipient = '', message = '' } = {}) {
+  async function publishTreeWish({ ornament = 'star', recipient = '', message = '', nickname = null } = {}) {
     const cleanOrnament = sanitizeWishOrnament(ornament);
     const cleanRecipient = sanitizeWishRecipient(recipient);
     const cleanMessage = sanitizeWishMessage(message);
     if (!cleanMessage) return { ok: false, reason: 'empty' };
+
+    const rawAlias = typeof nickname === 'string' && nickname.trim() ? sanitizeName(nickname) : '';
+    const isAnonymous = Boolean(rawAlias);
+    const authorName = isAnonymous ? rawAlias : storage.name;
 
     const nowIso = new Date().toISOString();
     const localUid = mode === 'mock'
@@ -929,7 +948,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       : (client && client.userId ? client.userId : 'local-self');
     const localWish = normalizeWishRow({
       user_id: localUid,
-      nickname: storage.name,
+      nickname: authorName,
+      anonymous: isAnonymous,
       ornament: cleanOrnament,
       recipient: cleanRecipient,
       message: cleanMessage,
@@ -940,7 +960,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     if (mode === 'mock') {
       const row = {
         user_id: 'mock-self',
-        nickname: storage.name,
+        nickname: authorName,
+        anonymous: isAnonymous,
         ornament: cleanOrnament,
         recipient: cleanRecipient,
         message: cleanMessage,
@@ -957,7 +978,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     if (!uid) return { ok: true, source: 'local', wish: localWish };
     const payload = {
       user_id: uid,
-      nickname: storage.name,
+      nickname: authorName,
       ornament: cleanOrnament,
       recipient: cleanRecipient,
       message: cleanMessage,
@@ -976,7 +997,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       }
       throw err;
     }
-    const savedWish = normalizeWishRow(payload);
+    const savedWish = normalizeWishRow({ ...payload, anonymous: isAnonymous });
     writeLocalWish(savedWish);
     return { ok: true, source: 'supabase', wish: savedWish };
   }

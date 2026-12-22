@@ -8,6 +8,7 @@ import { decorateGiantTree, paintTreeOptionIcon } from '../art/trees.js';
 import { DEFAULT_TREE, TREE_CATEGORIES } from '../world/decorations.js';
 import {
   MAX_WISH_MESSAGE,
+  WISH_ALIASES,
   clampWishMessage,
   clampWishRecipient,
   sanitizeWishMessage,
@@ -16,6 +17,23 @@ import {
 import { checkTextSafety, UNSAFE_TEXT_NOTICE } from '../net/profanity.js';
 
 const MARGIN = 6;
+
+const WISH_IDEAS = [
+  'ปี 2026 เหนื่อยหน่อยนะ ปี 2027 ขอให้เงินเข้าไม่หยุด งานเบาลง และนอนครบ 8 ชม.!',
+  'คูปองเลี้ยงชานมไข่มุก 1 แก้ว ทักมารับสิทธิ์ได้หลังคริสต์มาสเลย 🧋',
+  'คูปองเลี้ยงชาบู 1 มื้อ (ยกเว้นวันที่เราเงินเดือนยังไม่เข้า 😆)',
+  'ขอให้ปี 2027 ไม่มีเรื่องให้ปวดหลัง ไม่ติดเดดไลน์ และได้คิวร้านอร่อยตลอด!',
+  'ฝากเพลงฤดูหนาวไว้ในใจ ปีนี้ขอบคุณที่ยังอยู่คุยกันเสมอนะ 🎶',
+  'ซานต้าคะ ปีนี้หนูเป็นเด็กดี... ขอโบนัสหนักๆ กับทริปเที่ยวญี่ปุ่นสักรอบนะคะ!',
+  'ขอให้คนที่อ่านการ์ดใบนี้เจอแต่คนน่ารักและข่าวดีๆ ตลอดทั้งปีเลย ✨',
+  'ปี 2026 สอนอะไรเราเยอะมาก ปี 2027 ขอให้ใจดีกับตัวเองเยอะๆ นะ',
+  'สุ่มมาเจอคำอวยพรนี้ แปลว่าปีหน้าคุณจะโชคดีเรื่องความรักและงานสุดๆ!',
+  'ปีใหม่นี้ขอให้ลืมคนเก่าได้สักที แล้วเจอคนที่พากินของอร่อยทุกวัน 🍜',
+  'ขอบคุณที่ผ่านปีนี้มาด้วยกันนะ ส่งกอดอุ่นๆ ข้ามลมหนาวให้จากหมู่บ้านหิมะ 🤗',
+  'ปี 2027 ขอให้ตื่นเช้ามาแล้วสดใส กาแฟอร่อย และไม่มีใครตามงานวันหยุด!',
+  'อยากชวนไปดูไฟคริสต์มาสด้วยกันสักครั้ง ถ้าไม่ว่างก็เจอกันในหมู่บ้านนี้ก่อนนะ 🎄',
+  'ขอให้สิ่งที่อธิษฐานไว้ตอนฝนดาวตกค่อยๆ เป็นจริงทีละข้อในปีหน้าเลย 💫',
+];
 
 const ORNAMENT_OPTIONS = [
   { id: 'star', label: 'ดาว' },
@@ -197,15 +215,26 @@ export function createTreeDecorator(root, scene, {
   const wishRefreshBtn = root.querySelector('[data-wish-refresh]');
   const wishShareBtn = root.querySelector('[data-wish-share]');
   const wishReaderEl = root.querySelector('[data-wish-reader]');
+  const wishNavEl = root.querySelector('[data-wish-nav]');
+  const wishPrevBtn = root.querySelector('[data-wish-prev]');
+  const wishNextBtn = root.querySelector('[data-wish-next]');
+  const wishIndexEl = root.querySelector('[data-wish-index]');
   const wishReactionsEl = root.querySelector('[data-wish-reactions]');
   const wishReactBtns = Array.from(root.querySelectorAll('[data-wish-react]'));
   const wishGridEl = root.querySelector('[data-wish-grid]');
   const wishToggleBtn = root.querySelector('[data-wish-toggle]');
   const wishFormEl = root.querySelector('[data-wish-form]');
   const wishOrnamentsEl = root.querySelector('[data-wish-ornaments]');
+  const wishAnonCheck = root.querySelector('[data-wish-anon]');
+  const wishAliasRerollBtn = root.querySelector('[data-wish-alias-reroll]');
+  const wishAnonPreviewEl = root.querySelector('[data-wish-anon-preview]');
   const wishRecipientInput = root.querySelector('[data-wish-recipient]');
   const wishMessageInput = root.querySelector('[data-wish-message]');
   const wishMsgCountEl = root.querySelector('[data-wish-msg-count]');
+  const wishIdeaBtn = root.querySelector('[data-wish-idea-btn]');
+  const wishIdeaConfirmEl = root.querySelector('[data-wish-idea-confirm]');
+  const wishIdeaYesBtn = root.querySelector('[data-wish-idea-yes]');
+  const wishIdeaNoBtn = root.querySelector('[data-wish-idea-no]');
   const wishStatusEl = root.querySelector('[data-wish-status]');
   const wishSubmitBtn = root.querySelector('[data-wish-submit]');
   const wishCancelBtn = root.querySelector('[data-wish-cancel]');
@@ -241,6 +270,10 @@ export function createTreeDecorator(root, scene, {
   let reactionMap = {};
   let selectedWishId = null;
   let selectedOrnament = 'star';
+  let anonEnabled = false;
+  let anonAlias = WISH_ALIASES[0];
+  let pendingIdea = '';
+  let lastIdea = '';
   let loadingWishes = false;
   let savingWish = false;
   let wishError = '';
@@ -248,6 +281,40 @@ export function createTreeDecorator(root, scene, {
   let formOpen = false;
   let sparkles = []; // { x, y, vx, vy, age, life, color, size }
   const slotByUserId = new Map(); // userId -> [x, y] in stage canvas px
+
+  const pickRandomAlias = (exclude = '') => {
+    const pool = WISH_ALIASES.length > 1 ? WISH_ALIASES.filter((a) => a !== exclude) : WISH_ALIASES;
+    return pool[Math.floor(Math.random() * pool.length)] || WISH_ALIASES[0];
+  };
+
+  const pickRandomIdea = () => {
+    const pool = WISH_IDEAS.length > 1 ? WISH_IDEAS.filter((t) => t !== lastIdea) : WISH_IDEAS;
+    const picked = pool[Math.floor(Math.random() * pool.length)] || WISH_IDEAS[0];
+    lastIdea = picked;
+    return picked;
+  };
+
+  function syncAnonUi() {
+    if (wishAnonCheck) wishAnonCheck.checked = anonEnabled;
+    if (wishAliasRerollBtn) wishAliasRerollBtn.hidden = !anonEnabled;
+    if (wishAnonPreviewEl) {
+      wishAnonPreviewEl.hidden = !anonEnabled;
+      if (anonEnabled) wishAnonPreviewEl.textContent = `ส่งในนาม: ${anonAlias}`;
+    }
+  }
+
+  function hideIdeaConfirm() {
+    pendingIdea = '';
+    if (wishIdeaConfirmEl) wishIdeaConfirmEl.hidden = true;
+  }
+
+  function applyIdea(text) {
+    if (!wishMessageInput) return;
+    wishMessageInput.value = clampWishMessage(text);
+    syncWishCounter();
+    hideIdeaConfirm();
+    wishMessageInput.focus({ preventScroll: true });
+  }
 
   const isOwnWish = (wish) => {
     if (!wish) return false;
@@ -264,6 +331,7 @@ export function createTreeDecorator(root, scene, {
 
   function setFormOpen(nextOpen) {
     formOpen = Boolean(nextOpen);
+    if (!formOpen) hideIdeaConfirm();
     if (wishFormEl) wishFormEl.hidden = !formOpen;
     if (wishToggleBtn) {
       wishToggleBtn.setAttribute('aria-expanded', String(formOpen));
@@ -348,10 +416,18 @@ export function createTreeDecorator(root, scene, {
     }
   }
 
-  function renderReader() {
+  function renderReader(slideDir = 0) {
     if (!wishReaderEl) return;
     wishReaderEl.textContent = '';
-    const wish = wishes.find((w) => w.userId === selectedWishId) || null;
+    const idx = wishes.findIndex((w) => w.userId === selectedWishId);
+    const wish = idx >= 0 ? wishes[idx] : null;
+    if (wishNavEl) {
+      wishNavEl.hidden = wishes.length < 1;
+      if (wishIndexEl) wishIndexEl.textContent = wish ? `${idx + 1} / ${wishes.length}` : '0 / 0';
+      const disableNav = wishes.length < 2;
+      if (wishPrevBtn) wishPrevBtn.disabled = disableNav;
+      if (wishNextBtn) wishNextBtn.disabled = disableNav;
+    }
     if (!wish) {
       const p = document.createElement('p');
       p.className = 'wish-reader-empty';
@@ -366,11 +442,19 @@ export function createTreeDecorator(root, scene, {
     }
     const head = document.createElement('div');
     head.className = 'wish-reader-head';
-    head.append(makeOrnamentCanvas(wish.ornament, 'wish-reader-icon'));
+    const headMain = document.createElement('div');
+    headMain.className = 'wish-reader-head-main';
+    headMain.append(makeOrnamentCanvas(wish.ornament, 'wish-reader-icon'));
     const to = document.createElement('strong');
     to.className = 'wish-reader-to';
     to.textContent = wish.recipient ? `ถึง ${wish.recipient}` : 'คำอวยพรคริสต์มาส';
-    head.append(to);
+    headMain.append(to);
+    head.append(headMain);
+
+    const badge = document.createElement('span');
+    badge.className = 'wish-reader-badge';
+    badge.textContent = `${idx + 1} / ${wishes.length}`;
+    head.append(badge);
 
     const msg = document.createElement('p');
     msg.className = 'wish-reader-msg';
@@ -381,10 +465,15 @@ export function createTreeDecorator(root, scene, {
     from.textContent = `จาก ${wish.name}${isOwnWish(wish) ? ' (ของฉัน)' : ''}`;
 
     wishReaderEl.append(head, msg, from);
+    if (slideDir && !still) {
+      wishReaderEl.classList.remove('wish-card-next', 'wish-card-prev');
+      void wishReaderEl.offsetWidth;
+      wishReaderEl.classList.add(slideDir > 0 ? 'wish-card-next' : 'wish-card-prev');
+    }
     renderReactions(wish);
   }
 
-  function selectWish(userId, { burst = false } = {}) {
+  function selectWish(userId, { burst = false, slideDir = 0 } = {}) {
     selectedWishId = userId;
     if (wishGridEl) {
       for (const el of wishGridEl.querySelectorAll('.wish-node')) {
@@ -397,7 +486,16 @@ export function createTreeDecorator(root, scene, {
       }
     }
     if (burst) spawnSparklesForWish(userId, 10);
-    renderReader();
+    renderReader(slideDir);
+  }
+
+  function stepWish(delta) {
+    if (wishes.length < 2) return;
+    const cur = wishes.findIndex((w) => w.userId === selectedWishId);
+    const start = cur >= 0 ? cur : 0;
+    const nextIdx = (start + delta + wishes.length) % wishes.length;
+    const target = wishes[nextIdx];
+    if (target) selectWish(target.userId, { burst: true, slideDir: delta >= 0 ? 1 : -1 });
   }
 
   function renderWishes() {
@@ -420,6 +518,10 @@ export function createTreeDecorator(root, scene, {
     if (own && !formPrefilled) {
       formPrefilled = true;
       selectedOrnament = sanitizeWishOrnament(own.ornament);
+      const usedAlias = WISH_ALIASES.includes(own.name);
+      anonEnabled = Boolean(own.anonymous || usedAlias);
+      anonAlias = usedAlias ? own.name : pickRandomAlias();
+      syncAnonUi();
       if (wishRecipientInput) wishRecipientInput.value = own.recipient || '';
       if (wishMessageInput) wishMessageInput.value = own.message || '';
       syncWishCounter();
@@ -656,13 +758,74 @@ export function createTreeDecorator(root, scene, {
       }
     });
   }
+  if (wishPrevBtn) wishPrevBtn.addEventListener('click', () => stepWish(-1));
+  if (wishNextBtn) wishNextBtn.addEventListener('click', () => stepWish(1));
+  if (wishReaderEl) {
+    let swipeStartX = 0;
+    let swipeStartY = 0;
+    let trackingSwipe = false;
+    wishReaderEl.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      swipeStartX = e.touches[0].clientX;
+      swipeStartY = e.touches[0].clientY;
+      trackingSwipe = true;
+    }, { passive: true });
+    wishReaderEl.addEventListener('touchend', (e) => {
+      if (!trackingSwipe || !e.changedTouches || !e.changedTouches.length) return;
+      trackingSwipe = false;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 36) {
+        stepWish(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+    wishReaderEl.addEventListener('touchcancel', () => { trackingSwipe = false; }, { passive: true });
+  }
   if (wishRandomBtn) {
     wishRandomBtn.addEventListener('click', () => {
       if (!wishes.length) return;
       const candidates = wishes.length > 1 ? wishes.filter((w) => w.userId !== selectedWishId) : wishes;
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      if (pick) selectWish(pick.userId, { burst: true });
+      if (pick) selectWish(pick.userId, { burst: true, slideDir: 1 });
     });
+  }
+  if (wishAnonCheck) {
+    wishAnonCheck.addEventListener('change', () => {
+      anonEnabled = Boolean(wishAnonCheck.checked);
+      if (anonEnabled && !WISH_ALIASES.includes(anonAlias)) {
+        anonAlias = pickRandomAlias();
+      } else if (anonEnabled) {
+        anonAlias = pickRandomAlias();
+      }
+      syncAnonUi();
+    });
+  }
+  if (wishAliasRerollBtn) {
+    wishAliasRerollBtn.addEventListener('click', () => {
+      anonAlias = pickRandomAlias(anonAlias);
+      syncAnonUi();
+    });
+  }
+  if (wishIdeaBtn) {
+    wishIdeaBtn.addEventListener('click', () => {
+      const idea = pickRandomIdea();
+      const hasText = Boolean(wishMessageInput && wishMessageInput.value.trim());
+      if (!hasText) {
+        applyIdea(idea);
+      } else {
+        pendingIdea = idea;
+        if (wishIdeaConfirmEl) wishIdeaConfirmEl.hidden = false;
+      }
+    });
+  }
+  if (wishIdeaYesBtn) {
+    wishIdeaYesBtn.addEventListener('click', () => {
+      if (pendingIdea) applyIdea(pendingIdea);
+      else hideIdeaConfirm();
+    });
+  }
+  if (wishIdeaNoBtn) {
+    wishIdeaNoBtn.addEventListener('click', hideIdeaConfirm);
   }
   if (wishToggleBtn) {
     wishToggleBtn.addEventListener('click', () => {
@@ -683,7 +846,10 @@ export function createTreeDecorator(root, scene, {
     });
   }
   if (wishMessageInput) {
-    wishMessageInput.addEventListener('input', syncWishCounter);
+    wishMessageInput.addEventListener('input', () => {
+      hideIdeaConfirm();
+      syncWishCounter();
+    });
   }
   if (wishFormEl) {
     wishFormEl.addEventListener('submit', async (e) => {
@@ -700,6 +866,7 @@ export function createTreeDecorator(root, scene, {
         setWishStatus(UNSAFE_TEXT_NOTICE, true);
         return;
       }
+      const authorNickname = anonEnabled ? anonAlias : null;
       savingWish = true;
       if (wishSubmitBtn) wishSubmitBtn.disabled = true;
       setWishStatus('กำลังแขวนคำอวยพร...');
@@ -708,6 +875,7 @@ export function createTreeDecorator(root, scene, {
           ornament: selectedOrnament,
           recipient,
           message,
+          nickname: authorNickname,
         });
         if (!res || !res.ok) {
           setWishStatus('แขวนคำอวยพรไม่สำเร็จ ลองอีกครั้งนะ', true);
@@ -715,7 +883,8 @@ export function createTreeDecorator(root, scene, {
         }
         const saved = res.wish || {
           userId: community.userId || 'local-self',
-          name: getPlayerName ? getPlayerName() : 'You',
+          name: authorNickname || (getPlayerName ? getPlayerName() : 'You'),
+          anonymous: Boolean(authorNickname),
           ornament: selectedOrnament,
           recipient,
           message,
@@ -751,6 +920,9 @@ export function createTreeDecorator(root, scene, {
         wishes = wishes.filter((w) => !isOwnWish(w));
         selectedWishId = wishes.length ? wishes[0].userId : null;
         formPrefilled = false;
+        anonEnabled = false;
+        syncAnonUi();
+        hideIdeaConfirm();
         if (wishRecipientInput) wishRecipientInput.value = '';
         if (wishMessageInput) wishMessageInput.value = '';
         syncWishCounter();
@@ -766,6 +938,7 @@ export function createTreeDecorator(root, scene, {
     });
   }
   renderOrnamentButtons();
+  syncAnonUi();
   syncWishCounter();
   if (wishStageEl) drawWishStage();
 

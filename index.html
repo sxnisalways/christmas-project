@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.15.8">
+  <link rel="stylesheet" href="styles/main.css?v=0.15.9">
 </head>
 <body>
   <main id="stage">
@@ -225,9 +225,16 @@
             <button type="button" class="dialog-btn soft wish-tool-btn" data-wish-random>สุ่มอ่าน</button>
             <button type="button" class="dialog-btn soft wish-tool-btn" data-wish-refresh>รีเฟรช</button>
           </div>
-          <article class="wish-reader wish-tag-card" data-wish-reader aria-live="polite">
-            <p class="wish-reader-empty">แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย</p>
-          </article>
+          <div class="wish-reader-wrap" data-wish-reader-wrap>
+            <article class="wish-reader wish-tag-card" data-wish-reader aria-live="polite">
+              <p class="wish-reader-empty">แตะของประดับบนต้นไม้เพื่ออ่านคำอวยพร หรือแขวนคำอวยพรของคุณเองได้เลย</p>
+            </article>
+            <div class="wish-reader-nav" data-wish-nav hidden>
+              <button type="button" class="wish-nav-btn" data-wish-prev aria-label="คำอวยพรก่อนหน้า">‹</button>
+              <span class="wish-nav-count" data-wish-index>0 / 0</span>
+              <button type="button" class="wish-nav-btn" data-wish-next aria-label="คำอวยพรถัดไป">›</button>
+            </div>
+          </div>
           <div class="wish-reactions" data-wish-reactions hidden>
             <span class="wish-reactions-label">ส่งกำลังใจให้คำอวยพรนี้</span>
             <div class="wish-reactions-btns">
@@ -243,6 +250,16 @@
               <span class="wish-field-label">เลือกของประดับ</span>
               <div class="wish-ornaments" data-wish-ornaments role="radiogroup" aria-label="เลือกของประดับ"></div>
             </div>
+            <div class="wish-field wish-anon-field">
+              <div class="wish-anon-row">
+                <label class="wish-anon-label">
+                  <input type="checkbox" class="wish-anon-check" data-wish-anon>
+                  <span>ซ่อนชื่อ (ปลอมตัว)</span>
+                </label>
+                <button type="button" class="wish-mini-btn" data-wish-alias-reroll hidden aria-label="สุ่มนามแฝงใหม่">🔄 สุ่มใหม่</button>
+              </div>
+              <p class="wish-anon-preview" data-wish-anon-preview hidden></p>
+            </div>
             <div class="wish-field">
               <label class="wish-field-label" for="wish-recipient-input">ถึง... (ไม่บังคับ)</label>
               <input id="wish-recipient-input" type="text" class="name-input wish-input" data-wish-recipient maxlength="24" placeholder="เช่น ทุกคนในหมู่บ้าน" autocomplete="off">
@@ -250,9 +267,19 @@
             <div class="wish-field">
               <div class="wish-field-head">
                 <label class="wish-field-label" for="wish-message-input">คำอวยพร</label>
-                <span class="wish-counter" data-wish-msg-count aria-live="polite">0/120</span>
+                <div class="wish-head-right">
+                  <button type="button" class="wish-mini-btn" data-wish-idea-btn>🎲 สุ่มไอเดีย</button>
+                  <span class="wish-counter" data-wish-msg-count aria-live="polite">0/120</span>
+                </div>
               </div>
               <textarea id="wish-message-input" class="name-input wish-textarea" data-wish-message rows="3" maxlength="120" placeholder="เขียนคำอวยพรคริสต์มาส..."></textarea>
+              <div class="wish-idea-confirm" data-wish-idea-confirm hidden role="status" aria-live="polite">
+                <span>แทนที่ข้อความเดิม?</span>
+                <div class="wish-idea-confirm-btns">
+                  <button type="button" class="wish-mini-btn gold" data-wish-idea-yes>แทนที่</button>
+                  <button type="button" class="wish-mini-btn soft" data-wish-idea-no>ยกเลิก</button>
+                </div>
+              </div>
             </div>
             <div class="wish-actions">
               <button type="submit" class="dialog-btn gold wish-submit" data-wish-submit>แขวนคำอวยพร</button>
@@ -759,6 +786,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.15.8"></script>
+  <script type="module" src="src/main.js?v=0.15.9"></script>
 </body>
 </html>

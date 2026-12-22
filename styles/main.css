@@ -2083,12 +2083,48 @@ html, body {
 }
 .memory-window .wish-tool-btn:disabled { opacity: 0.5; cursor: default; }
 
+.wish-reader-wrap {
+  position: relative;
+  flex: none;
+  margin-top: 10px;
+}
+.wish-reader-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.memory-window .wish-nav-btn {
+  flex: 0 0 auto;
+  min-width: 40px;
+  min-height: 30px;
+  padding: 2px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 800 18px/1 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: #141958;
+  border: 2px solid #ffd35a;
+  box-shadow: 0 2px 0 #090d2a;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .wish-nav-btn:disabled { opacity: 0.4; cursor: default; }
+.memory-window .wish-nav-btn:active:not(:disabled) { transform: translateY(1px); }
+.wish-nav-count {
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Gift-Tag styled wish reader card */
 .wish-reader.wish-tag-card {
   position: relative;
   flex: none;
   min-height: 118px;
-  margin-top: 10px;
   padding: 20px 16px 14px;
   display: flex;
   flex-direction: column;
@@ -2100,6 +2136,7 @@ html, body {
   border: 3px solid #241639;
   box-shadow: 0 4px 0 rgba(8, 6, 30, 0.4);
   font-family: system-ui, -apple-system, sans-serif;
+  touch-action: pan-y;
 }
 .wish-reader.wish-tag-card::before {
   content: '';
@@ -2122,6 +2159,20 @@ html, body {
   box-shadow: inset 0 0 0 2px #8e2742;
   pointer-events: none;
 }
+.wish-reader.wish-card-next { animation: wish-slide-next 190ms ease-out; }
+.wish-reader.wish-card-prev { animation: wish-slide-prev 190ms ease-out; }
+@keyframes wish-slide-next {
+  from { opacity: 0.4; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes wish-slide-prev {
+  from { opacity: 0.4; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wish-reader.wish-card-next,
+  .wish-reader.wish-card-prev { animation: none; }
+}
 .wish-reader-empty {
   margin: auto 0;
   text-align: left;
@@ -2132,8 +2183,15 @@ html, body {
 .wish-reader-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   text-align: left;
+}
+.wish-reader-head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .wish-reader-icon {
   flex: none;
@@ -2147,6 +2205,18 @@ html, body {
   font-weight: 800;
   color: #8e2742;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.wish-reader-badge {
+  flex: none;
+  padding: 2px 7px;
+  font: 700 11.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #5c4678;
+  background: #f0e4cc;
+  border: 1.5px solid #c99272;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .wish-reader-msg {
   font-size: 14.5px;
@@ -2206,11 +2276,89 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+}
+.wish-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .wish-field-label {
   font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
   color: #fff1b4;
   text-align: left;
+}
+.wish-anon-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wish-anon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  cursor: pointer;
+}
+.wish-anon-check {
+  width: 17px;
+  height: 17px;
+  accent-color: #ffd35a;
+  cursor: pointer;
+}
+.wish-anon-preview {
+  margin: 0;
+  padding: 3px 8px;
+  font: 700 12px/1.3 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #fff1b4;
+  border: 2px solid #241639;
+  align-self: flex-start;
+}
+.memory-window .wish-mini-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  font: 700 11.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff1b4;
+  background: #141958;
+  border: 2px solid #ffd35a;
+  box-shadow: 0 2px 0 #090d2a;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .wish-mini-btn.gold {
+  color: #241639;
+  background: #ffd35a;
+  border-color: #241639;
+  box-shadow: inset 0 0 0 1px #fff1b4, 0 2px 0 #241639;
+}
+.memory-window .wish-mini-btn.soft {
+  color: #241639;
+  background: #e6dcf5;
+  border-color: #241639;
+  box-shadow: inset 0 0 0 1px #f4ecff, 0 2px 0 #241639;
+}
+.memory-window .wish-mini-btn:active { transform: translateY(1px); }
+.wish-idea-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  font: 700 12px/1.2 system-ui, -apple-system, sans-serif;
+  color: #fff8e6;
+  background: rgba(14, 20, 48, 0.92);
+  border: 2px solid #ffd35a;
+}
+.wish-idea-confirm-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
 }
 .wish-ornaments {
   display: grid;

@@ -313,9 +313,392 @@ export function renderStoryCanvas(targetCanvas, { scene, treeConfig, wish = null
   return targetCanvas;
 }
 
+export const FORTUNE_THEME_KEY = 'cw.v1.fortune_card_theme';
+export const FORTUNE_THEMES = ['tarot', 'ticket', 'gacha'];
+
+const RARITY_PALETTE = {
+  COMMON: {
+    primary: '#3d56a8',
+    primaryDark: '#1f2f66',
+    accent: '#8ef2ff',
+    hi: '#dff7ff',
+    glow: 'rgba(110, 215, 255, 0.36)',
+    auroraA: 'rgba(90, 215, 255, 0.25)',
+    auroraB: 'rgba(125, 148, 255, 0.16)',
+    ray: 'rgba(142, 242, 255, 0.18)',
+    itemBg: '#344c99',
+    itemText: '#fff8e6',
+    frameOuter: '#70c8ff',
+    frameInner: '#dff7ff',
+    bgTop: '#080c2c',
+    bgMid: '#12205a',
+    bgBot: '#090e2e',
+  },
+  RARE: {
+    primary: '#6d3db5',
+    primaryDark: '#361b60',
+    accent: '#d8b4ff',
+    hi: '#f2e4ff',
+    glow: 'rgba(195, 140, 255, 0.38)',
+    auroraA: 'rgba(195, 130, 255, 0.27)',
+    auroraB: 'rgba(115, 175, 255, 0.16)',
+    ray: 'rgba(210, 165, 255, 0.20)',
+    itemBg: '#5e34a1',
+    itemText: '#fff8e6',
+    frameOuter: '#c490ff',
+    frameInner: '#f2e4ff',
+    bgTop: '#120b33',
+    bgMid: '#261860',
+    bgBot: '#0e0a2c',
+  },
+  EPIC: {
+    primary: '#c22959',
+    primaryDark: '#591229',
+    accent: '#ff9ec0',
+    hi: '#ffe0a3',
+    glow: 'rgba(255, 118, 165, 0.40)',
+    auroraA: 'rgba(255, 118, 168, 0.28)',
+    auroraB: 'rgba(255, 200, 108, 0.20)',
+    ray: 'rgba(255, 168, 130, 0.22)',
+    itemBg: '#ad2450',
+    itemText: '#fff8e6',
+    frameOuter: '#ff8fb4',
+    frameInner: '#ffd35a',
+    bgTop: '#1f0b2e',
+    bgMid: '#45153e',
+    bgBot: '#160926',
+  },
+  SECRET: {
+    primary: '#e8a825',
+    primaryDark: '#694108',
+    accent: '#ffd35a',
+    hi: '#fff8d6',
+    glow: 'rgba(255, 215, 90, 0.48)',
+    auroraA: 'rgba(255, 218, 100, 0.34)',
+    auroraB: 'rgba(255, 160, 210, 0.18)',
+    ray: 'rgba(255, 224, 112, 0.26)',
+    itemBg: '#ffd35a',
+    itemText: '#241639',
+    frameOuter: '#ffd35a',
+    frameInner: '#fff8d6',
+    bgTop: '#191038',
+    bgMid: '#33205a',
+    bgBot: '#120b2c',
+  },
+};
+
+function sanitizeFortuneTheme(theme) {
+  return FORTUNE_THEMES.includes(theme) ? theme : 'tarot';
+}
+
+function readSavedFortuneTheme() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'tarot';
+    return sanitizeFortuneTheme(window.localStorage.getItem(FORTUNE_THEME_KEY));
+  } catch {
+    return 'tarot';
+  }
+}
+
+function saveFortuneTheme(theme) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(FORTUNE_THEME_KEY, sanitizeFortuneTheme(theme));
+  } catch { /* ignore */ }
+}
+
+function drawCrescentMoon(g, cx, cy, r, bgColor, moonColor = '#ffd35a') {
+  g.save();
+  g.fillStyle = moonColor;
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = bgColor;
+  g.beginPath();
+  g.arc(cx + r * 0.42, cy - r * 0.2, r * 0.86, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+function drawTicketPath(g, x, y, w, h, notch) {
+  const n = Math.min(notch, w / 4, h / 4);
+  g.beginPath();
+  g.moveTo(x + n, y);
+  g.lineTo(x + w - n, y);
+  g.arc(x + w, y, n, Math.PI, Math.PI * 0.5, true);
+  g.lineTo(x + w, y + h - n);
+  g.arc(x + w, y + h, n, Math.PI * 1.5, Math.PI, true);
+  g.lineTo(x + n, y + h);
+  g.arc(x, y + h, n, 0, Math.PI * 1.5, true);
+  g.lineTo(x, y + n);
+  g.arc(x, y, n, Math.PI * 0.5, 0, true);
+  g.closePath();
+}
+
+function drawPixelHolly(g, cx, cy, flipX = 1) {
+  g.save();
+  g.translate(Math.round(cx), Math.round(cy));
+  g.scale(flipX, 1);
+  // Left leaf
+  g.fillStyle = '#144c2e';
+  g.fillRect(-18, -8, 16, 10);
+  g.fillStyle = '#257d47';
+  g.fillRect(-16, -6, 13, 6);
+  g.fillStyle = '#48b86a';
+  g.fillRect(-14, -5, 8, 2);
+  // Right/lower leaf
+  g.fillStyle = '#144c2e';
+  g.fillRect(-2, -14, 10, 16);
+  g.fillStyle = '#257d47';
+  g.fillRect(0, -12, 6, 13);
+  g.fillStyle = '#48b86a';
+  g.fillRect(1, -10, 2, 8);
+  // Berries with tiny outline
+  g.fillStyle = '#241639';
+  g.fillRect(-7, -3, 12, 10);
+  g.fillStyle = '#d23f4c';
+  g.fillRect(-6, -2, 5, 5);
+  g.fillRect(0, -1, 5, 5);
+  g.fillRect(-3, 2, 5, 4);
+  g.fillStyle = '#ff9aa8';
+  g.fillRect(-5, -1, 2, 2);
+  g.fillRect(1, 0, 2, 2);
+  g.restore();
+}
+
+function drawPixelDiamond(g, cx, cy, r, outer, inner) {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  g.fillStyle = '#241639';
+  g.fillRect(x - r - 2, y - 4, (r + 2) * 2, 8);
+  g.fillRect(x - 4, y - r - 2, 8, (r + 2) * 2);
+  g.beginPath();
+  g.moveTo(x, y - r - 2);
+  g.lineTo(x + r + 2, y);
+  g.lineTo(x, y + r + 2);
+  g.lineTo(x - r - 2, y);
+  g.closePath();
+  g.fill();
+
+  g.fillStyle = outer;
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.lineTo(x + r, y);
+  g.lineTo(x, y + r);
+  g.lineTo(x - r, y);
+  g.closePath();
+  g.fill();
+
+  g.fillStyle = inner;
+  const ir = Math.max(3, Math.round(r * 0.5));
+  g.fillRect(x - ir, y - Math.round(ir / 2), ir, ir);
+  g.fillStyle = '#ffffff';
+  g.fillRect(x - Math.round(ir / 2), y - ir, 2, 2);
+}
+
+function drawPineSilhouette(g, cx, baseY, h, color) {
+  const tiers = [
+    { top: 0, w: h * 0.28, hh: h * 0.34 },
+    { top: 0.22, w: h * 0.44, hh: h * 0.38 },
+    { top: 0.48, w: h * 0.62, hh: h * 0.42 },
+  ];
+  g.fillStyle = color;
+  for (const t of tiers) {
+    g.beginPath();
+    g.moveTo(cx, baseY - h + h * t.top);
+    g.lineTo(cx + t.w / 2, baseY - h + h * t.top + h * t.hh);
+    g.lineTo(cx - t.w / 2, baseY - h + h * t.top + h * t.hh);
+    g.closePath();
+    g.fill();
+  }
+  g.fillRect(cx - h * 0.06, baseY - h * 0.14, h * 0.12, h * 0.14);
+}
+
+function drawBottomInviteAndSticker(g, { accentColor = '#ffd35a', textColor = '#fff1b4' } = {}) {
+  const inviteText = 'มาเขย่าลูกแก้วทำนายปี 2027 กัน';
+  g.textBaseline = 'middle';
+  g.font = '700 24px system-ui, -apple-system, sans-serif';
+  g.fillStyle = textColor;
+  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1084, STORY_W - 140);
+  const inviteHalfW = inviteDrawW / 2;
+  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1084, 8, 2.5, accentColor);
+  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1084, 8, 2.5, accentColor);
+
+  const stickW = 430;
+  const stickH = 82;
+  const stickX = Math.round((STORY_W - stickW) / 2);
+  const stickY = 1124;
+  g.save();
+  g.fillStyle = 'rgba(255, 248, 230, 0.14)';
+  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
+  g.fill();
+  g.setLineDash([10, 8]);
+  g.strokeStyle = accentColor;
+  g.lineWidth = 3;
+  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
+  g.stroke();
+  g.restore();
+
+  g.font = '700 22px system-ui, -apple-system, sans-serif';
+  g.fillStyle = 'rgba(255, 248, 230, 0.94)';
+  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
+}
+
+function drawFortuneHeader(g) {
+  g.save();
+  g.textBaseline = 'middle';
+  g.font = '800 46px Georgia, "Times New Roman", serif';
+  g.shadowColor = 'rgba(255, 211, 90, 0.78)';
+  g.shadowBlur = 18;
+  const titleGrad = g.createLinearGradient(0, 76, 0, 128);
+  titleGrad.addColorStop(0, '#fffdf2');
+  titleGrad.addColorStop(0.55, '#fff1b4');
+  titleGrad.addColorStop(1, '#e8ae38');
+  g.fillStyle = titleGrad;
+  fillCenteredText(g, 'Christmas Wonderland', STORY_W / 2, 102, STORY_W - 96);
+  g.restore();
+
+  g.textBaseline = 'middle';
+  g.font = '800 26px system-ui, -apple-system, sans-serif';
+  g.fillStyle = '#fff1b4';
+  fillCenteredText(g, 'คำทำนายลูกแก้วหิมะ ปี 2027', STORY_W / 2, 154, STORY_W - 100);
+
+  g.strokeStyle = 'rgba(255, 211, 90, 0.72)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(STORY_W / 2 - 140, 188);
+  g.lineTo(STORY_W / 2 - 18, 188);
+  g.moveTo(STORY_W / 2 + 18, 188);
+  g.lineTo(STORY_W / 2 + 140, 188);
+  g.stroke();
+  drawFourPointStar(g, STORY_W / 2, 188, 9, 2.8, '#ffd35a');
+}
+
+function drawBalancedCardContent(g, {
+  cardX,
+  cardW,
+  topY,
+  bottomY,
+  showLabel = true,
+  labelColor,
+  titleColor,
+  predColor,
+  dividerColor,
+  itemBg,
+  itemBorder,
+  itemTextColor,
+  nameColor,
+  drawBeforeItem = null,
+  fortune,
+  playerName,
+}) {
+  const innerW = cardW - 64;
+  const titleText = fortune ? fortune.title : '';
+  const predText = fortune ? fortune.prediction : '';
+  const itemText = `ไอเทมนำโชค: ${fortune ? fortune.item : ''}`;
+  const cleanName = playerName ? censorText(playerName) : '';
+
+  g.font = '800 27px system-ui, -apple-system, sans-serif';
+  const titleLines = wrapThaiText(g, titleText, innerW, 2);
+  const titleStep = titleLines.length > 1 ? 33 : 35;
+  const titleH = Math.max(1, titleLines.length) * titleStep;
+
+  let predFontSize = 22;
+  g.font = `600 ${predFontSize}px system-ui, -apple-system, sans-serif`;
+  let predLines = wrapThaiText(g, predText, innerW - 6, 5);
+  if (predLines.length >= 5) {
+    predFontSize = 20;
+    g.font = `600 ${predFontSize}px system-ui, -apple-system, sans-serif`;
+    predLines = wrapThaiText(g, predText, innerW - 6, 5);
+  }
+  const predStep = predLines.length >= 4 ? 28 : 31;
+  const predH = Math.max(1, predLines.length) * predStep;
+
+  const labelH = showLabel ? 24 : 0;
+  const labelGap = showLabel ? 8 : 0;
+  const dividerGap = predLines.length >= 4 ? 16 : 22;
+  const itemH = 48;
+  const itemGap = drawBeforeItem ? 22 : 16;
+  const nameH = cleanName ? 22 : 0;
+  const nameGap = cleanName ? 12 : 0;
+
+  const upperH = labelH + labelGap + titleH + dividerGap + predH;
+  const lowerH = itemH + nameGap + nameH;
+  const available = Math.max(upperH + lowerH + itemGap, bottomY - topY);
+  const spare = Math.max(0, available - upperH - lowerH - itemGap);
+
+  // Split spare space harmoniously so neither the middle gap nor bottom edge feels awkward
+  const topPad = Math.round(spare * 0.36);
+  const midPad = Math.round(spare * 0.34);
+
+  let y = topY + topPad;
+  g.textBaseline = 'middle';
+
+  if (showLabel) {
+    g.font = '700 20px system-ui, -apple-system, sans-serif';
+    g.fillStyle = labelColor;
+    fillCenteredText(g, 'ฉายาปี 2026', STORY_W / 2, y + labelH / 2, innerW);
+    y += labelH + labelGap;
+  }
+
+  g.font = '800 27px system-ui, -apple-system, sans-serif';
+  g.fillStyle = titleColor;
+  titleLines.forEach((line, idx) => {
+    fillCenteredText(g, line, STORY_W / 2, y + idx * titleStep + titleStep / 2, innerW);
+  });
+  y += titleH;
+
+  // Delicate center divider between title and prediction
+  const divY = y + dividerGap / 2;
+  g.strokeStyle = dividerColor;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(STORY_W / 2 - 90, divY);
+  g.lineTo(STORY_W / 2 - 12, divY);
+  g.moveTo(STORY_W / 2 + 12, divY);
+  g.lineTo(STORY_W / 2 + 90, divY);
+  g.stroke();
+  drawFourPointStar(g, STORY_W / 2, divY, 5, 1.8, dividerColor);
+  y += dividerGap;
+
+  g.font = `600 ${predFontSize}px system-ui, -apple-system, sans-serif`;
+  g.fillStyle = predColor;
+  predLines.forEach((line, idx) => {
+    fillCenteredText(g, line, STORY_W / 2, y + idx * predStep + predStep / 2, innerW - 6);
+  });
+  y += predH;
+
+  const lowerStartY = Math.min(bottomY - lowerH, y + itemGap + midPad);
+  if (drawBeforeItem) {
+    drawBeforeItem(Math.round(lowerStartY - itemGap / 2));
+  }
+
+  const itemBoxX = cardX + 32;
+  const itemBoxW = cardW - 64;
+  g.fillStyle = itemBg;
+  g.strokeStyle = itemBorder;
+  g.lineWidth = 2.5;
+  drawRoundedRect(g, itemBoxX, lowerStartY, itemBoxW, itemH, 12);
+  g.fill();
+  g.stroke();
+
+  g.font = '700 21px system-ui, -apple-system, sans-serif';
+  g.fillStyle = itemTextColor;
+  const itemLine = wrapThaiText(g, itemText, itemBoxW - 28, 1)[0] || itemText;
+  fillCenteredText(g, itemLine, STORY_W / 2, lowerStartY + itemH / 2 + 1, itemBoxW - 28);
+
+  if (cleanName) {
+    const sigY = lowerStartY + itemH + nameGap + nameH / 2;
+    g.font = '700 18px system-ui, -apple-system, sans-serif';
+    g.fillStyle = nameColor;
+    fillCenteredText(g, `— ${cleanName}`, STORY_W / 2, sigY, innerW);
+  }
+}
+
 export function renderFortuneStoryCanvas(targetCanvas, {
   fortune,
   playerName = '',
+  theme = 'tarot',
   scene = null,
   treeConfig = null,
   playerLook = null,
@@ -326,84 +709,12 @@ export function renderFortuneStoryCanvas(targetCanvas, {
   targetCanvas.height = STORY_H;
   const g = targetCanvas.getContext('2d', { alpha: false });
   const rng = createRng(20270101);
-  const meta = RARITY_META[fortune && fortune.rarity] || RARITY_META.COMMON;
-  const isSecret = Boolean(fortune && fortune.rarity === 'SECRET');
+  const activeTheme = sanitizeFortuneTheme(theme);
+  const rarityId = fortune && RARITY_META[fortune.rarity] ? fortune.rarity : 'COMMON';
+  const meta = RARITY_META[rarityId];
+  const pal = RARITY_PALETTE[rarityId];
+  const isSecret = rarityId === 'SECRET';
 
-  // 1. Deep night sky backdrop
-  const sky = g.createLinearGradient(0, 0, 0, STORY_H);
-  sky.addColorStop(0, isSecret ? '#181038' : '#090d2a');
-  sky.addColorStop(0.35, isSecret ? '#291a52' : '#11184c');
-  sky.addColorStop(0.7, isSecret ? '#38225e' : '#1a2561');
-  sky.addColorStop(1, '#0c1032');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, STORY_W, STORY_H);
-
-  // Soft aura
-  const aura = g.createRadialGradient(STORY_W / 2, 430, 30, STORY_W / 2, 430, 340);
-  aura.addColorStop(0, isSecret ? 'rgba(255, 211, 90, 0.36)' : 'rgba(142, 242, 255, 0.22)');
-  aura.addColorStop(0.55, isSecret ? 'rgba(255, 241, 180, 0.12)' : 'rgba(185, 164, 240, 0.10)');
-  aura.addColorStop(1, 'rgba(16, 24, 74, 0)');
-  g.fillStyle = aura;
-  g.fillRect(0, 120, STORY_W, 640);
-
-  // 2. Stars
-  for (let i = 0; i < 64; i++) {
-    const sx = Math.round(28 + rng() * (STORY_W - 56));
-    const sy = Math.round(36 + rng() * 680);
-    const r = rng() < 0.24 ? 3 : 2;
-    g.fillStyle = rng() < 0.45 ? 'rgba(255, 241, 180, 0.92)' : 'rgba(255, 255, 255, 0.78)';
-    g.fillRect(sx, sy, r, r);
-  }
-  for (let i = 0; i < 16; i++) {
-    drawFourPointStar(
-      g,
-      44 + rng() * (STORY_W - 88),
-      56 + rng() * 520,
-      5 + rng() * 5,
-      1.6,
-      isSecret || i % 2 ? 'rgba(255, 241, 180, 0.85)' : 'rgba(228, 251, 255, 0.65)',
-    );
-  }
-
-  // 3. Double gold storybook border
-  g.strokeStyle = isSecret ? '#ffd35a' : 'rgba(255, 211, 90, 0.78)';
-  g.lineWidth = isSecret ? 4 : 3;
-  g.strokeRect(26, 26, STORY_W - 52, STORY_H - 52);
-  g.strokeStyle = isSecret ? 'rgba(255, 248, 214, 0.55)' : 'rgba(255, 241, 180, 0.34)';
-  g.lineWidth = 1.5;
-  g.strokeRect(36, 36, STORY_W - 72, STORY_H - 72);
-
-  // 4. Title & subheader (Safari-safe centered text)
-  g.save();
-  g.textBaseline = 'middle';
-  g.font = '800 46px Georgia, "Times New Roman", serif';
-  g.shadowColor = 'rgba(255, 211, 90, 0.78)';
-  g.shadowBlur = 18;
-  const titleGrad = g.createLinearGradient(0, 82, 0, 134);
-  titleGrad.addColorStop(0, '#fffdf2');
-  titleGrad.addColorStop(0.55, '#fff1b4');
-  titleGrad.addColorStop(1, '#e8ae38');
-  g.fillStyle = titleGrad;
-  fillCenteredText(g, 'Christmas Wonderland', STORY_W / 2, 108, STORY_W - 96);
-  g.restore();
-
-  g.textBaseline = 'middle';
-  g.font = '800 26px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#fff1b4';
-  fillCenteredText(g, 'คำทำนายลูกแก้วหิมะ ปี 2027', STORY_W / 2, 162, STORY_W - 100);
-
-  // Divider
-  g.strokeStyle = 'rgba(255, 211, 90, 0.72)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(STORY_W / 2 - 140, 196);
-  g.lineTo(STORY_W / 2 - 18, 196);
-  g.moveTo(STORY_W / 2 + 18, 196);
-  g.lineTo(STORY_W / 2 + 140, 196);
-  g.stroke();
-  drawFourPointStar(g, STORY_W / 2, 196, 9, 2.8, '#ffd35a');
-
-  // 5. Pixel Snow Globe with player's decorated tree + player avatar inside
   const treeCanvas = providedTreeCanvas || (scene && scene.treeBase
     ? decorateGiantTree(scene.treeBase, treeConfig || DEFAULT_TREE).image
     : null);
@@ -413,125 +724,445 @@ export function renderFortuneStoryCanvas(targetCanvas, {
       const look = playerLook || (scene && scene.player ? scene.player.look : null);
       return look ? paintChibi(look, 'stand') : null;
     })();
-  drawPixelSnowGlobe(g, STORY_W / 2, 392, 2.35, {
-    rarity: fortune ? fortune.rarity : 'COMMON',
-    time: 0.4,
-    treeCanvas,
-    avatarCanvas,
-  });
 
-  // 6. Rarity pill badge
-  const pillW = isSecret ? 256 : 210;
-  const pillH = 48;
-  const pillX = Math.round((STORY_W - pillW) / 2);
-  const pillY = 582;
-  g.fillStyle = meta.bg;
-  g.strokeStyle = meta.border;
-  g.lineWidth = 4;
-  drawRoundedRect(g, pillX, pillY, pillW, pillH, 24);
-  g.fill();
-  g.stroke();
-  g.textBaseline = 'middle';
-  g.font = '800 24px system-ui, -apple-system, sans-serif';
-  g.fillStyle = meta.text;
-  fillCenteredText(g, isSecret ? `★ ${meta.label}` : meta.label, STORY_W / 2, pillY + pillH / 2 + 1, pillW - 24);
-
-  // 7. Cream parchment fortune card
-  const cardX = 56;
+  const cardX = 54;
   const cardW = STORY_W - cardX * 2;
-  const cardY = 656;
-  const cardH = 386;
+  const cardY = 602;
+  const cardH = 432;
 
-  g.fillStyle = 'rgba(8, 6, 30, 0.55)';
-  drawRoundedRect(g, cardX + 5, cardY + 7, cardW, cardH, 16);
-  g.fill();
+  if (activeTheme === 'tarot') {
+    // --- THEME 1: Celestial Tarot (หรูมินิมอล) ---
+    const sky = g.createLinearGradient(0, 0, 0, STORY_H);
+    sky.addColorStop(0, '#060a22');
+    sky.addColorStop(0.36, isSecret ? '#24184d' : '#10184a');
+    sky.addColorStop(0.72, isSecret ? '#2e1d54' : '#172058');
+    sky.addColorStop(1, '#080b24');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, STORY_W, STORY_H);
 
-  g.fillStyle = isSecret ? '#fffdf0' : '#fff8e6';
-  g.strokeStyle = isSecret ? '#ffd35a' : '#241639';
-  g.lineWidth = 5;
-  drawRoundedRect(g, cardX, cardY, cardW, cardH, 16);
-  g.fill();
-  g.stroke();
+    // Subtle aurora veils behind the snow globe (rarity-tinted)
+    g.save();
+    const aurA = g.createRadialGradient(STORY_W * 0.30, 360, 20, STORY_W * 0.30, 360, 360);
+    aurA.addColorStop(0, pal.auroraA);
+    aurA.addColorStop(0.6, 'rgba(20, 28, 86, 0.06)');
+    aurA.addColorStop(1, 'rgba(10, 14, 48, 0)');
+    g.fillStyle = aurA;
+    g.fillRect(0, 90, STORY_W, 590);
 
-  g.save();
-  g.setLineDash([8, 6]);
-  g.strokeStyle = isSecret ? '#d9961f' : '#c99272';
-  g.lineWidth = 2.5;
-  drawRoundedRect(g, cardX + 12, cardY + 12, cardW - 24, cardH - 24, 12);
-  g.stroke();
-  g.restore();
+    const aurB = g.createRadialGradient(STORY_W * 0.72, 420, 20, STORY_W * 0.72, 420, 330);
+    aurB.addColorStop(0, pal.auroraB);
+    aurB.addColorStop(1, 'rgba(10, 14, 48, 0)');
+    g.fillStyle = aurB;
+    g.fillRect(0, 120, STORY_W, 560);
+    g.restore();
 
-  g.textBaseline = 'middle';
-  g.font = '700 20px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#8e2742';
-  fillCenteredText(g, 'ฉายาปี 2026', STORY_W / 2, cardY + 46, cardW - 60);
+    // Constellation lines + faint shooting stars
+    const constellations = [
+      [[90, 250], [150, 290], [135, 360], [195, 415]],
+      [[545, 255], [608, 288], [585, 355], [635, 408]],
+    ];
+    g.save();
+    g.strokeStyle = 'rgba(255, 224, 140, 0.24)';
+    g.lineWidth = 1.5;
+    for (const pts of constellations) {
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i === 0 ? g.moveTo(px, py) : g.lineTo(px, py)));
+      g.stroke();
+      pts.forEach(([px, py]) => drawFourPointStar(g, px, py, 5, 1.5, 'rgba(255, 241, 180, 0.78)'));
+    }
+    // Faint shooting stars
+    for (const [sx, sy, dx, dy] of [[210, 240, -68, 24], [610, 500, -76, 26]]) {
+      const sg = g.createLinearGradient(sx, sy, sx + dx, sy + dy);
+      sg.addColorStop(0, 'rgba(255, 248, 214, 0.65)');
+      sg.addColorStop(1, 'rgba(255, 248, 214, 0)');
+      g.strokeStyle = sg;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(sx + dx, sy + dy);
+      g.stroke();
+      g.fillStyle = '#fffdf2';
+      g.fillRect(sx - 2, sy - 2, 4, 4);
+    }
+    g.restore();
 
-  const titleText = fortune ? fortune.title : '';
-  g.font = '800 28px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#241639';
-  const titleLines = wrapThaiText(g, titleText, cardW - 60, 2);
-  titleLines.forEach((line, idx) => {
-    fillCenteredText(g, line, STORY_W / 2, cardY + 86 + idx * 36, cardW - 60);
-  });
+    for (let i = 0; i < 60; i++) {
+      const sx = Math.round(30 + rng() * (STORY_W - 60));
+      const sy = Math.round(36 + rng() * 1020);
+      const r = rng() < 0.22 ? 3 : 2;
+      g.fillStyle = rng() < 0.45 ? 'rgba(255, 241, 180, 0.85)' : 'rgba(228, 242, 255, 0.62)';
+      g.fillRect(sx, sy, r, r);
+    }
 
-  const predStartY = cardY + (titleLines.length > 1 ? 168 : 146);
-  const predText = fortune ? fortune.prediction : '';
-  g.font = '600 22px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#3a2c54';
-  const predLines = wrapThaiText(g, predText, cardW - 68, 5);
-  predLines.forEach((line, idx) => {
-    fillCenteredText(g, line, STORY_W / 2, predStartY + idx * 31, cardW - 68);
-  });
+    // Outer double gold frame with crescent moon & star corner accents
+    g.strokeStyle = 'rgba(255, 211, 90, 0.84)';
+    g.lineWidth = 3;
+    g.strokeRect(24, 24, STORY_W - 48, STORY_H - 48);
+    g.strokeStyle = 'rgba(255, 241, 180, 0.36)';
+    g.lineWidth = 1.5;
+    g.strokeRect(35, 35, STORY_W - 70, STORY_H - 70);
 
-  // Lucky item box (centered safely with maxWidth)
-  const itemText = `ไอเทมนำโชค: ${fortune ? fortune.item : ''}`;
-  const itemBoxX = cardX + 34;
-  const itemBoxW = cardW - 68;
-  g.fillStyle = isSecret ? '#fff0b3' : '#f2e6ff';
-  g.strokeStyle = isSecret ? '#d9961f' : '#6a3fa8';
-  g.lineWidth = 2.5;
-  drawRoundedRect(g, itemBoxX, cardY + cardH - 94, itemBoxW, 48, 12);
-  g.fill();
-  g.stroke();
-  g.font = '700 21px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#241639';
-  const itemLine = wrapThaiText(g, itemText, itemBoxW - 28, 1)[0] || itemText;
-  fillCenteredText(g, itemLine, STORY_W / 2, cardY + cardH - 69, itemBoxW - 28);
+    drawCrescentMoon(g, 52, 54, 12, '#0b1132', '#ffd35a');
+    drawCrescentMoon(g, STORY_W - 52, 54, 12, '#0b1132', '#ffd35a');
+    drawFourPointStar(g, 50, STORY_H - 50, 9, 2.5, '#ffd35a');
+    drawFourPointStar(g, STORY_W - 50, STORY_H - 50, 9, 2.5, '#ffd35a');
 
-  if (playerName) {
-    g.font = '700 18px system-ui, -apple-system, sans-serif';
-    g.fillStyle = '#6c568c';
-    fillCenteredText(g, `— ${censorText(playerName)}`, STORY_W / 2, cardY + cardH - 26, cardW - 60);
+    drawFortuneHeader(g);
+
+    drawPixelSnowGlobe(g, STORY_W / 2, 386, 2.34, {
+      rarity: rarityId,
+      time: 0.4,
+      treeCanvas,
+      avatarCanvas,
+    });
+
+    // Frosted-glass dark indigo fortune card with double gold frame
+    g.fillStyle = 'rgba(4, 6, 24, 0.52)';
+    drawRoundedRect(g, cardX + 4, cardY + 8, cardW, cardH, 18);
+    g.fill();
+
+    const glass = g.createLinearGradient(0, cardY, 0, cardY + cardH);
+    glass.addColorStop(0, 'rgba(20, 30, 82, 0.82)');
+    glass.addColorStop(0.5, 'rgba(13, 20, 60, 0.78)');
+    glass.addColorStop(1, 'rgba(18, 25, 72, 0.86)');
+    g.fillStyle = glass;
+    drawRoundedRect(g, cardX, cardY, cardW, cardH, 18);
+    g.fill();
+
+    // Subtle diagonal frosted sheen
+    g.save();
+    drawRoundedRect(g, cardX, cardY, cardW, cardH, 18);
+    g.clip();
+    const sheen = g.createLinearGradient(cardX, cardY, cardX + cardW, cardY + 210);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.02)');
+    sheen.addColorStop(1, 'rgba(255, 211, 90, 0.06)');
+    g.fillStyle = sheen;
+    g.fillRect(cardX, cardY, cardW, cardH);
+    g.restore();
+
+    g.strokeStyle = '#ffd35a';
+    g.lineWidth = 3.5;
+    drawRoundedRect(g, cardX, cardY, cardW, cardH, 18);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(255, 241, 180, 0.42)';
+    g.lineWidth = 1.5;
+    drawRoundedRect(g, cardX + 10, cardY + 10, cardW - 20, cardH - 20, 12);
+    g.stroke();
+
+    // Rarity badge overlapping top border of frosted card
+    const pillW = isSecret ? 256 : 212;
+    const pillH = 46;
+    const pillX = Math.round((STORY_W - pillW) / 2);
+    const pillY = cardY - Math.round(pillH / 2);
+    g.fillStyle = meta.bg;
+    g.strokeStyle = meta.border;
+    g.lineWidth = 3.5;
+    drawRoundedRect(g, pillX, pillY, pillW, pillH, 23);
+    g.fill();
+    g.stroke();
+    g.textBaseline = 'middle';
+    g.font = '800 22px system-ui, -apple-system, sans-serif';
+    g.fillStyle = meta.text;
+    fillCenteredText(g, isSecret ? `★ ${meta.label}` : meta.label, STORY_W / 2, pillY + pillH / 2 + 1, pillW - 22);
+
+    drawBalancedCardContent(g, {
+      cardX,
+      cardW,
+      topY: cardY + 42,
+      bottomY: cardY + cardH - 28,
+      showLabel: true,
+      labelColor: '#ffe38e',
+      titleColor: '#ffd86b',
+      predColor: '#f5f2ff',
+      dividerColor: 'rgba(255, 211, 90, 0.58)',
+      itemBg: 'rgba(255, 211, 90, 0.14)',
+      itemBorder: '#ffd35a',
+      itemTextColor: '#fff6d6',
+      nameColor: '#dfd3ff',
+      fortune,
+      playerName,
+    });
+
+    drawBottomInviteAndSticker(g, { accentColor: '#ffd35a', textColor: '#fff1b4' });
+  } else if (activeTheme === 'ticket') {
+    // --- THEME 2: Vintage Holiday Ticket (ตั๋วคริสต์มาส) ---
+    const sky = g.createLinearGradient(0, 0, 0, STORY_H);
+    sky.addColorStop(0, '#0a102e');
+    sky.addColorStop(0.45, '#192458');
+    sky.addColorStop(0.82, '#222b5e');
+    sky.addColorStop(1, '#0d1430');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, STORY_W, STORY_H);
+
+    // Warm festive bokeh circles
+    const bokehColors = [
+      'rgba(255, 214, 120, 0.18)',
+      'rgba(255, 166, 120, 0.14)',
+      'rgba(255, 240, 190, 0.16)',
+      'rgba(255, 126, 148, 0.12)',
+    ];
+    for (let i = 0; i < 20; i++) {
+      const bx = 40 + rng() * (STORY_W - 80);
+      const by = 50 + rng() * (STORY_H - 140);
+      const br = 22 + rng() * 52;
+      const bg = g.createRadialGradient(bx, by, 4, bx, by, br);
+      bg.addColorStop(0, bokehColors[i % bokehColors.length]);
+      bg.addColorStop(1, 'rgba(25, 36, 88, 0)');
+      g.fillStyle = bg;
+      g.beginPath();
+      g.arc(bx, by, br, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Distant snowy pine silhouettes behind the bottom sticker area
+    const pineCoords = [
+      [58, 1268, 165], [148, 1272, 130], [236, 1274, 110],
+      [486, 1274, 112], [574, 1272, 136], [662, 1268, 170],
+    ];
+    pineCoords.forEach(([px, py, ph]) => drawPineSilhouette(g, px, py, ph, 'rgba(18, 34, 72, 0.72)'));
+    g.fillStyle = 'rgba(218, 228, 255, 0.14)';
+    g.beginPath();
+    g.ellipse(STORY_W / 2, 1284, 480, 56, 0, Math.PI, 0);
+    g.fill();
+
+    // Subtle vintage outer border
+    g.strokeStyle = 'rgba(255, 211, 90, 0.62)';
+    g.lineWidth = 2.5;
+    g.strokeRect(24, 24, STORY_W - 48, STORY_H - 48);
+
+    drawFortuneHeader(g);
+
+    drawPixelSnowGlobe(g, STORY_W / 2, 386, 2.34, {
+      rarity: rarityId,
+      time: 0.4,
+      treeCanvas,
+      avatarCanvas,
+    });
+
+    // Notched-corner warm cream holiday ticket card
+    g.fillStyle = 'rgba(8, 6, 30, 0.5)';
+    drawTicketPath(g, cardX + 5, cardY + 7, cardW, cardH, 24);
+    g.fill();
+
+    g.fillStyle = '#fff5df';
+    g.strokeStyle = '#b5283a';
+    g.lineWidth = 5;
+    drawTicketPath(g, cardX, cardY, cardW, cardH, 24);
+    g.fill();
+    g.stroke();
+
+    // Inner gold frame inside the ticket
+    g.strokeStyle = '#d89a2c';
+    g.lineWidth = 2.5;
+    drawTicketPath(g, cardX + 12, cardY + 12, cardW - 24, cardH - 24, 18);
+    g.stroke();
+
+    // Pixel holly leaves at top-left & top-right of the ticket
+    drawPixelHolly(g, cardX + 36, cardY + 34, 1);
+    drawPixelHolly(g, cardX + cardW - 36, cardY + 34, -1);
+
+    // Top folded rarity ribbon banner
+    const ribW = isSecret ? 270 : 226;
+    const ribH = 44;
+    const ribX = Math.round((STORY_W - ribW) / 2);
+    const ribY = cardY - 22;
+    // Left & right ribbon tails
+    g.fillStyle = pal.primaryDark;
+    g.beginPath();
+    g.moveTo(ribX - 28, ribY + 8);
+    g.lineTo(ribX + 8, ribY + 8);
+    g.lineTo(ribX + 8, ribY + ribH + 6);
+    g.lineTo(ribX - 28, ribY + ribH + 6);
+    g.lineTo(ribX - 16, ribY + ribH / 2 + 7);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.moveTo(ribX + ribW + 28, ribY + 8);
+    g.lineTo(ribX + ribW - 8, ribY + 8);
+    g.lineTo(ribX + ribW - 8, ribY + ribH + 6);
+    g.lineTo(ribX + ribW + 28, ribY + ribH + 6);
+    g.lineTo(ribX + ribW + 16, ribY + ribH / 2 + 7);
+    g.closePath();
+    g.fill();
+    // Main ribbon face
+    g.fillStyle = meta.bg;
+    g.strokeStyle = '#ffd35a';
+    g.lineWidth = 3;
+    drawRoundedRect(g, ribX, ribY, ribW, ribH, 8);
+    g.fill();
+    g.stroke();
+    g.textBaseline = 'middle';
+    g.font = '800 22px system-ui, -apple-system, sans-serif';
+    g.fillStyle = meta.text;
+    fillCenteredText(g, isSecret ? `★ ${meta.label}` : meta.label, STORY_W / 2, ribY + ribH / 2 + 1, ribW - 22);
+
+    drawBalancedCardContent(g, {
+      cardX,
+      cardW,
+      topY: cardY + 42,
+      bottomY: cardY + cardH - 28,
+      showLabel: true,
+      labelColor: '#a62235',
+      titleColor: '#2b1826',
+      predColor: '#4a3242',
+      dividerColor: '#c9883a',
+      itemBg: '#a62235',
+      itemBorder: '#ffd35a',
+      itemTextColor: '#fff8e6',
+      nameColor: '#6f4b5e',
+      drawBeforeItem: (lineY) => {
+        // Perforated tear line across the ticket
+        g.save();
+        g.setLineDash([8, 7]);
+        g.strokeStyle = 'rgba(181, 40, 58, 0.45)';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(cardX + 26, lineY);
+        g.lineTo(cardX + cardW - 26, lineY);
+        g.stroke();
+        g.restore();
+        // Tiny semicircular side punch-outs
+        g.fillStyle = '#1b265a';
+        g.beginPath();
+        g.arc(cardX, lineY, 9, -Math.PI / 2, Math.PI / 2);
+        g.fill();
+        g.beginPath();
+        g.arc(cardX + cardW, lineY, 9, Math.PI / 2, -Math.PI / 2);
+        g.fill();
+      },
+      fortune,
+      playerName,
+    });
+
+    drawBottomInviteAndSticker(g, { accentColor: '#ffd35a', textColor: '#fff1b4' });
+  } else {
+    // --- THEME 3: Pixel RPG Gacha (การ์ดกาชาเรืองแสง) ---
+    const sky = g.createLinearGradient(0, 0, 0, STORY_H);
+    sky.addColorStop(0, pal.bgTop);
+    sky.addColorStop(0.38, pal.bgMid);
+    sky.addColorStop(0.75, pal.bgMid);
+    sky.addColorStop(1, pal.bgBot);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, STORY_W, STORY_H);
+
+    // Radial bursting light rays behind the snow globe
+    g.save();
+    g.translate(STORY_W / 2, 386);
+    const rayCount = 16;
+    for (let i = 0; i < rayCount; i++) {
+      const a0 = (Math.PI * 2 * i) / rayCount;
+      const a1 = a0 + Math.PI / rayCount * 0.56;
+      const rg = g.createRadialGradient(0, 0, 48, 0, 0, 520);
+      rg.addColorStop(0, pal.ray);
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(Math.cos(a0) * 520, Math.sin(a0) * 520);
+      g.lineTo(Math.cos(a1) * 520, Math.sin(a1) * 520);
+      g.closePath();
+      g.fill();
+    }
+    const gGlow = g.createRadialGradient(0, 0, 30, 0, 0, 290);
+    gGlow.addColorStop(0, pal.glow);
+    gGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = gGlow;
+    g.fillRect(-300, -300, 600, 600);
+    g.restore();
+
+    // Crisp pixel sparkle dust around the card
+    for (let i = 0; i < 42; i++) {
+      const sx = Math.round(42 + rng() * (STORY_W - 84));
+      const sy = Math.round(48 + rng() * 1020);
+      if (i % 4 === 0) {
+        g.fillStyle = pal.hi;
+        g.fillRect(sx - 5, sy, 11, 2);
+        g.fillRect(sx, sy - 5, 2, 11);
+      } else {
+        g.fillStyle = i % 2 ? pal.accent : '#ffffff';
+        g.fillRect(sx, sy, 3, 3);
+      }
+    }
+
+    // 2-layer Pixel RPG outer frame changing color with Rarity
+    g.strokeStyle = '#241639';
+    g.lineWidth = 10;
+    g.strokeRect(22, 22, STORY_W - 44, STORY_H - 44);
+    g.strokeStyle = pal.frameOuter;
+    g.lineWidth = 6;
+    g.strokeRect(22, 22, STORY_W - 44, STORY_H - 44);
+    g.strokeStyle = pal.frameInner;
+    g.lineWidth = 2.5;
+    g.strokeRect(34, 34, STORY_W - 68, STORY_H - 68);
+
+    // Pixel diamond gems at all 4 corners
+    drawPixelDiamond(g, 28, 28, 12, pal.frameOuter, pal.frameInner);
+    drawPixelDiamond(g, STORY_W - 28, 28, 12, pal.frameOuter, pal.frameInner);
+    drawPixelDiamond(g, 28, STORY_H - 28, 12, pal.frameOuter, pal.frameInner);
+    drawPixelDiamond(g, STORY_W - 28, STORY_H - 28, 12, pal.frameOuter, pal.frameInner);
+
+    drawFortuneHeader(g);
+
+    drawPixelSnowGlobe(g, STORY_W / 2, 386, 2.34, {
+      rarity: rarityId,
+      time: 0.4,
+      treeCanvas,
+      avatarCanvas,
+    });
+
+    // Ivory RPG fortune card with attached rarity header ribbon
+    g.fillStyle = 'rgba(10, 6, 30, 0.62)';
+    g.fillRect(cardX + 6, cardY + 8, cardW, cardH);
+
+    g.fillStyle = '#fffdf4';
+    g.fillRect(cardX, cardY, cardW, cardH);
+
+    // Top attached header bar ("★ <RARITY> • ฉายาปี 2026")
+    const barH = 56;
+    g.fillStyle = pal.primary;
+    g.fillRect(cardX, cardY, cardW, barH);
+    // Subtle top sheen on header bar
+    g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    g.fillRect(cardX + 4, cardY + 4, cardW - 8, 12);
+    // Gold separator under header bar
+    g.fillStyle = '#ffd35a';
+    g.fillRect(cardX, cardY + barH - 4, cardW, 4);
+
+    // Crisp outer RPG card border + inner rarity border
+    g.strokeStyle = '#241639';
+    g.lineWidth = 6;
+    g.strokeRect(cardX, cardY, cardW, cardH);
+    g.strokeStyle = pal.frameOuter;
+    g.lineWidth = 2.5;
+    g.strokeRect(cardX + 8, cardY + barH + 8, cardW - 16, cardH - barH - 16);
+
+    g.textBaseline = 'middle';
+    g.font = '800 23px system-ui, -apple-system, sans-serif';
+    g.fillStyle = pal.itemText;
+    fillCenteredText(g, `★ ${meta.label} • ฉายาปี 2026`, STORY_W / 2, cardY + (barH - 4) / 2 + 1, cardW - 36);
+
+    drawBalancedCardContent(g, {
+      cardX,
+      cardW,
+      topY: cardY + barH + 22,
+      bottomY: cardY + cardH - 28,
+      showLabel: false,
+      labelColor: pal.primary,
+      titleColor: '#241639',
+      predColor: '#3b2d56',
+      dividerColor: pal.primary,
+      itemBg: pal.itemBg,
+      itemBorder: '#ffd35a',
+      itemTextColor: pal.itemText,
+      nameColor: '#6c568c',
+      fortune,
+      playerName,
+    });
+
+    drawBottomInviteAndSticker(g, { accentColor: pal.frameOuter, textColor: pal.hi });
   }
-
-  // 8. Bottom invite & link sticker box (Safari-safe centered text)
-  const inviteText = 'มาเขย่าลูกแก้วทำนายปี 2027 กัน';
-  g.textBaseline = 'middle';
-  g.font = '700 24px system-ui, -apple-system, sans-serif';
-  g.fillStyle = '#fff1b4';
-  const inviteDrawW = fillCenteredText(g, inviteText, STORY_W / 2, 1086, STORY_W - 140);
-  const inviteHalfW = inviteDrawW / 2;
-  drawFourPointStar(g, STORY_W / 2 - inviteHalfW - 18, 1086, 8, 2.5, '#ffd35a');
-  drawFourPointStar(g, STORY_W / 2 + inviteHalfW + 18, 1086, 8, 2.5, '#ffd35a');
-
-  const stickW = 430;
-  const stickH = 82;
-  const stickX = Math.round((STORY_W - stickW) / 2);
-  const stickY = 1126;
-  g.save();
-  g.fillStyle = 'rgba(255, 248, 230, 0.14)';
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.fill();
-  g.setLineDash([10, 8]);
-  g.strokeStyle = 'rgba(255, 211, 90, 0.85)';
-  g.lineWidth = 3;
-  drawRoundedRect(g, stickX, stickY, stickW, stickH, 16);
-  g.stroke();
-  g.restore();
-
-  g.font = '700 22px system-ui, -apple-system, sans-serif';
-  g.fillStyle = 'rgba(255, 248, 230, 0.94)';
-  fillCenteredText(g, '[ แปะสติกเกอร์ลิงก์ตรงนี้ ✨ ]', STORY_W / 2, stickY + stickH / 2 + 1, stickW - 28);
 
   return targetCanvas;
 }
@@ -546,6 +1177,8 @@ export function createShareModal(root, {
     return { open() {}, close() {}, get isOpen() { return false; } };
   }
   const previewCanvas = root.querySelector('[data-share-canvas]');
+  const themeRow = root.querySelector('[data-share-themes]');
+  const themeBtns = Array.from(root.querySelectorAll('[data-share-theme]'));
   const saveBtn = root.querySelector('[data-share-save]');
   const nativeBtn = root.querySelector('[data-share-native]');
   const copyBtn = root.querySelector('[data-share-copy]');
@@ -554,6 +1187,7 @@ export function createShareModal(root, {
   const fallbackCloseBtn = fallbackRoot ? fallbackRoot.querySelector('[data-close]') : null;
 
   let currentMode = 'wish';
+  let currentTheme = readSavedFortuneTheme();
   let currentWish = null;
   let currentFortune = null;
   let currentTreeCanvas = null;
@@ -561,6 +1195,20 @@ export function createShareModal(root, {
   let saving = false;
 
   const modal = createModal(root);
+
+  function syncThemeUi() {
+    if (themeRow) themeRow.hidden = currentMode !== 'fortune';
+    for (const btn of themeBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.shareTheme === currentTheme));
+    }
+  }
+
+  function setTheme(nextTheme) {
+    currentTheme = sanitizeFortuneTheme(nextTheme);
+    saveFortuneTheme(currentTheme);
+    syncThemeUi();
+    redraw();
+  }
 
   function setStatus(text = '', isError = false) {
     if (!statusEl) return;
@@ -583,6 +1231,7 @@ export function createShareModal(root, {
       renderFortuneStoryCanvas(previewCanvas, {
         fortune: currentFortune,
         playerName,
+        theme: currentTheme,
         scene,
         treeConfig: getTreeConfig ? getTreeConfig() : DEFAULT_TREE,
         playerLook: scene && scene.player ? scene.player.look : null,
@@ -704,25 +1353,34 @@ export function createShareModal(root, {
     }
   }
 
+  for (const btn of themeBtns) {
+    btn.addEventListener('click', () => setTheme(btn.dataset.shareTheme));
+  }
   if (saveBtn) saveBtn.addEventListener('click', saveStoryPng);
   if (nativeBtn) nativeBtn.addEventListener('click', shareLinkNative);
   if (copyBtn) copyBtn.addEventListener('click', copyInviteLink);
 
   function open({ wish = null, fortune = null, mode = null, treeCanvas = null, avatarCanvas = null } = {}) {
     currentMode = mode || (fortune ? 'fortune' : 'wish');
+    currentTheme = readSavedFortuneTheme();
     currentWish = wish;
     currentFortune = fortune;
     currentTreeCanvas = treeCanvas;
     currentAvatarCanvas = avatarCanvas;
+    syncThemeUi();
     setStatus('');
     redraw();
     modal.open();
   }
 
+  syncThemeUi();
+
   return {
     open,
     close: modal.close,
     redraw,
+    setTheme,
+    get theme() { return currentTheme; },
     get isOpen() { return modal.isOpen; },
   };
 }

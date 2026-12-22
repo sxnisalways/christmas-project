@@ -2661,6 +2661,39 @@ html, body {
   background: rgba(14, 20, 44, 0.78);
   border: 2px solid rgba(255, 211, 90, 0.65);
 }
+.share-theme-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.memory-window .share-theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 4px;
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #e6ebff;
+  background: rgba(16, 22, 62, 0.88);
+  border: 2.5px solid rgba(142, 168, 255, 0.45);
+  box-shadow: 0 2px 0 #090d2a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.memory-window .share-theme-btn[aria-pressed="true"] {
+  color: #fff8d6;
+  background: #2a2468;
+  border-color: #ffd35a;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 241, 180, 0.65), 0 0 0 1.5px rgba(255, 211, 90, 0.35), 0 2px 0 #090d2a;
+}
+.memory-window .share-theme-btn:active {
+  transform: translateY(1px);
+}
 .memory-window .share-btn-gold {
   width: 100%;
   min-height: 46px;
@@ -2780,6 +2813,12 @@ html, body {
   }
   .share-actions-col { gap: 7px; }
   .share-steps { padding: 6px 10px; font-size: 13px; margin: 0; }
+  .share-theme-row { gap: 5px; }
+  .memory-window .share-theme-btn {
+    min-height: 36px;
+    padding: 5px 3px;
+    font-size: 11.5px;
+  }
   .memory-window .share-btn-gold,
   .memory-window .share-btn-navy,
   .memory-window .share-btn-cream {

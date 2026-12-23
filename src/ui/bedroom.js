@@ -132,7 +132,7 @@ export function createBedroom(root, player, { calm = false, onOutfitChange = nul
       const cat = WARDROBE.find((c) => c.id === id);
       return cat.options[Math.floor(Math.random() * cat.options.length)].patch;
     };
-    const patch = Object.assign({}, ...['hat', 'coat', 'scarf', 'legs', 'style', 'hair', 'acc'].map(pick));
+    const patch = Object.assign({ outfit: null }, ...['hat', 'coat', 'scarf', 'legs', 'style', 'hair', 'acc'].map(pick));
     wear({ patch });
   });
   tabs.append(randBtn);

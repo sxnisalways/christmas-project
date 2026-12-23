@@ -23,7 +23,7 @@ const THAI_MONTHS = [
 
 // Build the allowed values for each look key directly from WARDROBE.
 const ALLOWED_LOOK = Object.fromEntries(
-  WARDROBE.filter((cat) => cat.id !== 'set')
+  WARDROBE.filter((cat) => cat.id !== 'set' && cat.id !== 'mascot')
     .map((cat) => [cat.id, new Set(cat.options.map((o) => o.patch[cat.id]))]),
 );
 const LOOK_KEYS = Object.keys(ALLOWED_LOOK);

@@ -20,6 +20,7 @@ function lookSignature(look) {
   return JSON.stringify([
     look.hair || '', look.style || '', look.hat ?? false,
     look.coat || '', look.scarf || '', look.legs || '', look.acc || '',
+    look.outfit || '',
   ]);
 }
 

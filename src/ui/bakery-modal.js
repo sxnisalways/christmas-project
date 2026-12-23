@@ -5,7 +5,7 @@ import { createModal } from './modal.js';
 import { fillCenteredText } from './canvas-text.js';
 import { PAL } from '../art/palette.js';
 
-export const BAKERY_BEST_KEY = 'cw.v1.bakery_best';
+export const BAKERY_BEST_KEY = 'cw.v2.bakery_best';
 
 const GAME_W = 320;
 const GAME_H = 270;
@@ -38,10 +38,20 @@ function writeLocalBest(score) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(BAKERY_BEST_KEY, JSON.stringify({
-      v: 1,
+      v: 2,
       bestScore: Math.max(0, Math.floor(Number(score) || 0)),
       updatedAt: new Date().toISOString(),
     }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearLocalBest() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    window.localStorage.removeItem(BAKERY_BEST_KEY);
     return true;
   } catch {
     return false;
@@ -401,27 +411,20 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
     });
   }
 
-  async function refreshLeaderboard({ syncLocal = false } = {}) {
+  async function refreshLeaderboard() {
     if (!community || typeof community.fetchBakeryLeaderboard !== 'function') {
       renderLeaderboard(myBest > 0 ? [{ playerName: 'ฉัน', bestScore: myBest, isSelf: true }] : []);
       return;
     }
     try {
-      let res = await community.fetchBakeryLeaderboard({ limit: 5 });
+      const res = await community.fetchBakeryLeaderboard({ limit: 5 });
       if (res) {
-        myBest = Math.max(myBest, Number(res.myBest) || 0);
-        if (syncLocal && res.source === 'supabase' && myBest > 0 && typeof community.submitBakeryScore === 'function') {
-          try {
-            const saved = await community.submitBakeryScore(myBest);
-            if (saved && saved.bestScore > myBest) myBest = saved.bestScore;
-            if (saved && saved.uploaded) {
-              const updated = await community.fetchBakeryLeaderboard({ limit: 5 });
-              if (updated) {
-                res = updated;
-                myBest = Math.max(myBest, Number(res.myBest) || 0);
-              }
-            }
-          } catch { /* silent fallback */ }
+        if (res.source === 'supabase' && res.remoteChecked) {
+          myBest = res.hasRemoteRow ? Math.max(0, Number(res.remoteBest) || 0) : 0;
+          if (myBest > 0) writeLocalBest(myBest);
+          else clearLocalBest();
+        } else {
+          myBest = Math.max(myBest, Number(res.myBest) || 0);
         }
         renderLeaderboard(res.leaderboard || []);
         syncHud();
@@ -440,7 +443,8 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
         writeLocalBest(myBest);
       }
     }
-    if (statusEl) {
+    const updateStatusText = () => {
+      if (!statusEl) return;
       if (lastWasNewBest) {
         statusEl.textContent = `สถิติใหม่! ${score} คะแนน 🎉`;
       } else if (hearts <= 0) {
@@ -449,19 +453,61 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
         statusEl.textContent = `หมดเวลา! ได้ ${score} คะแนน`;
       }
       statusEl.hidden = false;
-    }
+    };
+    updateStatusText();
     if (audio && typeof audio.play === 'function') audio.play(lastWasNewBest ? 'decorate' : 'chime');
     syncHud();
-    const scoreToSync = Math.max(score, myBest);
-    if (community && typeof community.submitBakeryScore === 'function' && scoreToSync > 0) {
-      try {
-        const saved = await community.submitBakeryScore(scoreToSync);
-        if (saved && saved.bestScore > myBest) myBest = saved.bestScore;
-      } catch {
-        writeLocalBest(myBest);
+    if (community && typeof community.submitBakeryScore === 'function' && score > 0) {
+      let shouldSubmit = true;
+      let knownRemoteBest = myBest;
+      let remoteAuthoritative = false;
+      if (typeof community.fetchBakeryLeaderboard === 'function') {
+        try {
+          const current = await community.fetchBakeryLeaderboard({ limit: 5 });
+          if (current && current.source === 'supabase' && current.remoteChecked) {
+            remoteAuthoritative = true;
+            knownRemoteBest = Math.max(0, Number(current.remoteBest) || 0);
+            shouldSubmit = !current.hasRemoteRow || score > knownRemoteBest;
+          } else if (current && current.source === 'mock') {
+            remoteAuthoritative = true;
+            knownRemoteBest = Math.max(0, Number(current.remoteBest) || 0);
+            shouldSubmit = !current.hasRemoteRow || score > knownRemoteBest;
+          }
+        } catch { /* fall through to submitBakeryScore */ }
       }
+      if (shouldSubmit) {
+        try {
+          const saved = await community.submitBakeryScore(score);
+          if (saved && saved.source === 'supabase') {
+            if (saved.uploaded) {
+              myBest = Math.max(score, Number(saved.bestScore) || 0);
+              if (state === 'over') lastWasNewBest = true;
+            } else {
+              myBest = Math.max(0, Number(saved.bestScore) || 0);
+              if (state === 'over') lastWasNewBest = false;
+            }
+          } else if (saved && saved.source === 'mock') {
+            if (saved.uploaded) {
+              myBest = Math.max(score, Number(saved.bestScore) || 0);
+              if (state === 'over') lastWasNewBest = true;
+            } else {
+              myBest = Math.max(myBest, Number(saved.bestScore) || 0);
+            }
+          } else if (saved && Number(saved.bestScore) > myBest) {
+            myBest = Number(saved.bestScore);
+          }
+        } catch {
+          writeLocalBest(myBest);
+        }
+      } else if (remoteAuthoritative) {
+        myBest = knownRemoteBest;
+        if (state === 'over') lastWasNewBest = false;
+      }
+      if (state === 'over') updateStatusText();
+      await refreshLeaderboard();
+    } else {
+      await refreshLeaderboard();
     }
-    await refreshLeaderboard();
     if (onGameOver) onGameOver({ score, isNewBest: lastWasNewBest });
   }
 
@@ -726,7 +772,7 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
     if (statusEl) statusEl.hidden = true;
     syncHud();
     modal.open();
-    refreshLeaderboard({ syncLocal: true });
+    refreshLeaderboard();
     lastTs = 0;
     if (rafId === null) rafId = requestAnimationFrame(loop);
   }

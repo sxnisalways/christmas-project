@@ -19,6 +19,7 @@ export function createPipGuide(root, scene, {
   onOpenRink = null,
   onOpenBakery = null,
   onOpenStack = null,
+  onOpenFlappy = null,
 } = {}) {
   if (!root) {
     return { open() {}, close() {}, get isOpen() { return false; } };
@@ -29,6 +30,7 @@ export function createPipGuide(root, scene, {
   const rinkBtn = root.querySelector('[data-guide-rink]');
   const bakeryBtn = root.querySelector('[data-guide-bakery]');
   const stackBtn = root.querySelector('[data-guide-stack]');
+  const flappyBtn = root.querySelector('[data-guide-flappy]');
 
   const modal = createModal(root);
 
@@ -74,6 +76,12 @@ export function createPipGuide(root, scene, {
     stackBtn.addEventListener('click', () => {
       modal.close();
       if (onOpenStack) onOpenStack();
+    });
+  }
+  if (flappyBtn) {
+    flappyBtn.addEventListener('click', () => {
+      modal.close();
+      if (onOpenFlappy) onOpenFlappy();
     });
   }
 

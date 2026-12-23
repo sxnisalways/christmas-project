@@ -6,8 +6,10 @@
 // `visit` marks the places the user's character walks to on its own (visits.js).
 import { ref } from '../config.js';
 import { RINK } from './layout.js';
+import { bridgeGeometry } from './bridge.js';
 
 const rinkPos = ref(RINK.x, RINK.y);
+const bridgeMid = bridgeGeometry().point(0.5, 0.5);
 
 export const ACTIVITIES = [
   { id: 'tree', title: 'ต้นคริสต์มาส', view: true, visit: true, objects: ['giant-tree'],
@@ -20,6 +22,9 @@ export const ACTIVITIES = [
     badge: { on: 'bakery', dx: 0, dy: -6 } },
   { id: 'stack', title: 'ซ้อนกล่องของขวัญ', objects: ['market-hut'],
     badge: { on: 'market-hut', dx: 0, dy: -6 } },
+  { id: 'flappy', title: 'ซานต้าลอดปล่องไฟ', objects: [],
+    area: { cx: Math.round(bridgeMid[0]), cy: Math.round(bridgeMid[1]), rx: 64, ry: 38 },
+    badge: { at: { x: Math.round(bridgeMid[0]), y: Math.round(bridgeMid[1] - 18) } } },
   { id: 'rink', title: 'ลานสเก็ตน้ำแข็ง', objects: [],
     area: { cx: rinkPos.x, cy: rinkPos.y, rx: RINK.rx / 2, ry: RINK.ry / 2 },
     badge: { at: { x: rinkPos.x, y: rinkPos.y - 26 } } },

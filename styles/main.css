@@ -3431,7 +3431,10 @@ html, body {
 
 /* v0.15.0: Pip Village Guide shortcut modal */
 #pip-guide-modal { z-index: 12; }
-.pip-guide-window { max-width: 400px; }
+.pip-guide-window {
+  max-width: 400px;
+  max-height: min(92vh, 640px);
+}
 .pip-guide-window header h2 {
   align-items: center;
   font: 800 17px/1.25 system-ui, -apple-system, sans-serif;
@@ -3442,6 +3445,10 @@ html, body {
   flex-direction: column;
   gap: 12px;
   margin-top: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
 }
 .pip-guide-intro {
   display: flex;
@@ -3520,6 +3527,11 @@ html, body {
   color: #fff8e6;
   background: #b83254;
   box-shadow: inset 0 0 0 2px #ff9eb5, 0 3px 0 #241639;
+}
+.memory-window .pip-guide-flappy {
+  color: #fff8e6;
+  background: #1f6b56;
+  box-shadow: inset 0 0 0 2px #7cf0c8, 0 3px 0 #241639;
 }
 
 /* v0.15.3: Compact Top-Center Pip Toast (never blocks central Christmas tree) */
@@ -3861,6 +3873,33 @@ html, body {
 .memory-window .stack-drop-btn:active:not(:disabled) { transform: translateY(2px); }
 @media (max-width: 639px) {
   .memory-window .stack-drop-btn { max-width: 260px; font-size: 12.5px; }
+}
+
+/* v0.16.5: Flappy Santa Endless Minigame Modal */
+#flappy-modal { z-index: 12; }
+.flappy-canvas {
+  touch-action: none;
+  cursor: pointer;
+}
+.memory-window .flappy-flap-btn {
+  width: 100%;
+  max-width: 320px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: 800 13.5px/1.2 system-ui, -apple-system, sans-serif;
+  color: #241639;
+  background: #d8f6ec;
+  border: 3px solid #241639;
+  box-shadow: inset 0 0 0 2px #f2fffa, 0 3px 0 #241639;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.memory-window .flappy-flap-btn:disabled { opacity: 0.55; cursor: default; }
+.memory-window .flappy-flap-btn:active:not(:disabled) { transform: translateY(2px); }
+@media (max-width: 639px) {
+  .memory-window .flappy-flap-btn { max-width: 260px; font-size: 12.5px; }
 }
 
 /* v0.16.0: Compact top-right festive countdown pill */

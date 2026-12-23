@@ -34,6 +34,7 @@ import { createFortuneModal } from './ui/fortune-modal.js';
 import { createMinigameModal } from './ui/minigame-modal.js';
 import { createBakeryModal } from './ui/bakery-modal.js';
 import { createStackModal } from './ui/stack-modal.js';
+import { createFlappyModal } from './ui/flappy-modal.js';
 import { createPipGuide } from './ui/pip-guide.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
@@ -514,12 +515,23 @@ function start() {
     },
   });
 
+  const flappyModal = createFlappyModal(document.getElementById('flappy-modal'), {
+    community,
+    audio,
+    onGameOver({ score = 0, isNewBest = false } = {}) {
+      if (isNewBest && score > 0) {
+        triggerCelebrationFireworks({ count: 3 });
+      }
+    },
+  });
+
   const pipGuide = createPipGuide(document.getElementById('pip-guide-modal'), scene, {
     onOpenTree: () => treeDecorator.open({ mode: 'wish' }),
     onOpenFortune: () => fortuneModal.open(),
     onOpenRink: () => minigameModal.open(),
     onOpenBakery: () => bakeryModal.open(),
     onOpenStack: () => stackModal.open(),
+    onOpenFlappy: () => flappyModal.open(),
   });
 
   // True while a window lies over the village (the bedroom is handled apart).
@@ -527,7 +539,7 @@ function start() {
     || shareModal.isOpen || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
     || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera
     || wishLetter.isOpen || fortuneModal.isOpen || minigameModal.isOpen || bakeryModal.isOpen
-    || stackModal.isOpen || pipGuide.isOpen;
+    || stackModal.isOpen || flappyModal.isOpen || pipGuide.isOpen;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
@@ -536,6 +548,7 @@ function start() {
     rink: () => minigameModal.open(),
     bakery: () => bakeryModal.open(),
     stack: () => stackModal.open(),
+    flappy: () => flappyModal.open(),
   };
   hotspots = createHotspots(scene, camera, ACTIVITIES.flatMap((activity) => {
     const open = actions[activity.id]
@@ -794,8 +807,8 @@ function start() {
       bedroom.update(dt);
       return;
     }
-    // Pause village tick while playing the 60fps Ice Rink, Bakery, or Stack minigame.
-    if (minigameModal.isOpen || bakeryModal.isOpen || stackModal.isOpen) {
+    // Pause village tick while playing the 60fps Ice Rink, Bakery, Stack, or Flappy minigame.
+    if (minigameModal.isOpen || bakeryModal.isOpen || stackModal.isOpen || flappyModal.isOpen) {
       eventBanner.hidden = true;
       if (hudTopLeft) hudTopLeft.hidden = true;
       if (countdownEl) countdownEl.hidden = true;
@@ -888,7 +901,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, shareModal, snowmanBuilder, profileCard,
-    wishLetter, fortuneModal, minigameModal, bakeryModal, stackModal, pipGuide,
+    wishLetter, fortuneModal, minigameModal, bakeryModal, stackModal, flappyModal, pipGuide,
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,

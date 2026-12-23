@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.16.4">
+  <link rel="stylesheet" href="styles/main.css?v=0.16.5">
 </head>
 <body>
   <main id="stage">
@@ -752,6 +752,37 @@
     </section>
   </div>
 
+  <div id="flappy-modal" class="modal" lang="th" hidden>
+    <section class="memory-window mg-window flappy-window" role="dialog" aria-modal="true" aria-labelledby="flappy-title">
+      <header>
+        <h2 id="flappy-title">ซานต้าลอดปล่องไฟ 🛷</h2>
+        <button type="button" class="memory-x" data-close aria-label="ปิดหน้าต่าง">&#10005;</button>
+      </header>
+      <div class="mg-body">
+        <div class="mg-stage-col">
+          <div class="mg-hud">
+            <span class="mg-pill">คะแนน: <strong data-flappy-score>0</strong></span>
+            <span class="mg-pill">สถิติสูงสุด: <strong data-flappy-best-hud>0</strong></span>
+          </div>
+          <canvas class="mg-canvas flappy-canvas" data-flappy-canvas width="320" height="380" role="img" aria-label="มินิเกมซานต้าลอดปล่องไฟ"></canvas>
+          <button type="button" class="dialog-btn soft flappy-flap-btn" data-flappy-flap>แตะจอ หรือกด Space เพื่อบินขึ้น</button>
+        </div>
+        <div class="mg-side-col">
+          <div class="mg-board-card">
+            <h3 class="mg-board-title">อันดับหมู่บ้าน</h3>
+            <ol class="mg-leaderboard" data-flappy-leaderboard>
+              <li class="mg-lb-empty">กำลังโหลดอันดับ...</li>
+            </ol>
+          </div>
+          <p class="mg-best" data-flappy-best>สถิติสูงสุดของฉัน: 0 คะแนน</p>
+          <p class="mg-status" data-flappy-status aria-live="polite" hidden></p>
+          <button type="button" class="dialog-btn gold mg-start-btn" data-flappy-start>เริ่มเกม / เล่นใหม่</button>
+          <p class="mg-hint">ลอดปล่องไฟ +1 · ⭐ ดาวทอง +3<br>แตะจอ หรือกด Space / ↑ เพื่อบินขึ้น</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div id="pip-guide-modal" class="modal" lang="th" hidden>
     <section class="memory-window dialog-window pip-guide-window" role="dialog" aria-modal="true" aria-labelledby="pip-guide-title">
       <header>
@@ -771,6 +802,7 @@
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-rink" data-guide-rink>⛸️ ลานสเก็ต 30 วิ</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-bakery" data-guide-bakery>🥐 เสิร์ฟขนม Bakery 20 วิ</button>
           <button type="button" class="dialog-btn pip-guide-btn pip-guide-stack" data-guide-stack>🎁 ซ้อนกล่องของขวัญ</button>
+          <button type="button" class="dialog-btn pip-guide-btn pip-guide-flappy" data-guide-flappy>🛷 ซานต้าลอดปล่องไฟ</button>
         </div>
       </div>
     </section>
@@ -792,6 +824,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.16.4"></script>
+  <script type="module" src="src/main.js?v=0.16.5"></script>
 </body>
 </html>

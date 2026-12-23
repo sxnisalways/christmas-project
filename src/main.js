@@ -47,6 +47,7 @@ import { createVisitors } from './world/visitors.js';
 import { createEncounters } from './world/encounters.js';
 import { createVisitorPanel } from './ui/visitor-panel.js';
 import { createSoundEngine } from './audio/sound.js';
+import { createFestiveCountdown } from './ui/countdown.js';
 
 function start() {
   const stage = document.getElementById('stage');
@@ -58,6 +59,7 @@ function start() {
   };
   const controls = document.getElementById('controls');
   const hudTopLeft = document.getElementById('hud-top-left');
+  const countdownEl = document.getElementById('festive-countdown');
   const eventBanner = document.getElementById('event-banner');
   const debug = document.getElementById('debug');
   const params = new URLSearchParams(location.search);
@@ -160,6 +162,14 @@ function start() {
     badges: createBadges(placeBadges(scene.objects), calm),
   };
   const triggerCelebrationFireworks = (opts) => effects.eventsFx.triggerCelebrationFireworks(opts);
+  const festiveCountdown = createFestiveCountdown(countdownEl, {
+    onXmasMidnight: () => {
+      if (!calm) triggerCelebrationFireworks({ count: 5 });
+    },
+    onNewYearMidnight: () => {
+      if (!calm) triggerCelebrationFireworks({ count: 5 });
+    },
+  });
   // Over the head of the user's character while it is looking at something.
   const mark = paintVisitMark();
   effects.visitMark = {
@@ -202,6 +212,7 @@ function start() {
   if (isIntro()) {
     if (controls) controls.classList.add('intro-hidden');
     if (hudTopLeft) hudTopLeft.classList.add('intro-hidden');
+    if (countdownEl) countdownEl.classList.add('intro-hidden');
   }
 
   const resize = () => {
@@ -605,6 +616,7 @@ function start() {
     if (scaleChanged) renderer.syncSize();
     if (controls) controls.classList.remove('intro-hidden');
     if (hudTopLeft) hudTopLeft.classList.remove('intro-hidden');
+    if (countdownEl) countdownEl.classList.remove('intro-hidden');
     if (guide && typeof guide.start === 'function') guide.start();
     if (incomingWishId) {
       try {
@@ -773,6 +785,7 @@ function start() {
     if (bedroom.isOpen) {
       eventBanner.hidden = true;
       if (hudTopLeft) hudTopLeft.hidden = true;
+      if (countdownEl) countdownEl.hidden = true;
       closeAudioPopover();
       audio.setEnvironment({ indoors: true, storm: 0 });
       visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
@@ -784,6 +797,7 @@ function start() {
     if (minigameModal.isOpen || bakeryModal.isOpen || stackModal.isOpen) {
       eventBanner.hidden = true;
       if (hudTopLeft) hudTopLeft.hidden = true;
+      if (countdownEl) countdownEl.hidden = true;
       closeAudioPopover();
       visitorPanel.syncLabels({ hidden: true, project: (v) => around(v, 11, 41, 0) });
       encounters.syncBubbles({ hidden: true, project: (v) => around(v, 11, 41, 0) });
@@ -803,6 +817,7 @@ function start() {
       if (u >= 1) finishIntro();
     }
     if (hudTopLeft) hudTopLeft.hidden = photoMode.isActive || isIntro();
+    if (countdownEl) countdownEl.hidden = photoMode.isActive || isIntro();
     if (photoMode.isActive || isIntro()) closeAudioPopover();
     if (closeup.isOpen) closeup.update(dt);
     if (treeDecorator.isOpen) treeDecorator.update(dt);

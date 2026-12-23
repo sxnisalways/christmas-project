@@ -258,6 +258,7 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
   const scoreHud = root.querySelector('[data-bk-score]');
   const timeHud = root.querySelector('[data-bk-time]');
   const comboHud = root.querySelector('[data-bk-combo]');
+  const heartsHud = root.querySelector('[data-bk-hearts]');
   const bestEl = root.querySelector('[data-bk-best]');
   const boardEl = root.querySelector('[data-bk-leaderboard]');
   const statusEl = root.querySelector('[data-bk-status]');
@@ -275,8 +276,12 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
   let clock = 0;
   let state = 'idle'; // 'idle' | 'playing' | 'over'
   let timeLeft = ROUND_SECONDS;
+  let hearts = MAX_HEARTS;
   let score = 0;
   let combo = 0;
+  let lockUntil = 0;
+  let lastInputAt = 0;
+  let lockedUi = false;
   let myBest = readLocalBest();
   let lastWasNewBest = false;
   let shakeTimer = 0;
@@ -354,9 +359,14 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
       comboHud.textContent = `x${Math.max(1, combo)}`;
       comboHud.classList.toggle('hot', combo >= 2);
     }
+    if (heartsHud) {
+      heartsHud.textContent = '❤️'.repeat(Math.max(0, hearts)) + '🖤'.repeat(Math.max(0, MAX_HEARTS - hearts));
+    }
     if (bestEl) bestEl.textContent = `สถิติสูงสุดของฉัน: ${myBest} คะแนน`;
     if (startBtn) startBtn.textContent = state === 'idle' ? 'เริ่มเกม' : 'เล่นใหม่';
-    for (const btn of serveBtns) btn.disabled = state !== 'playing';
+    const isLocked = performance.now() < lockUntil;
+    lockedUi = isLocked;
+    for (const btn of serveBtns) btn.disabled = state !== 'playing' || isLocked;
   }
 
   function renderLeaderboard(list) {
@@ -388,15 +398,28 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
     });
   }
 
-  async function refreshLeaderboard() {
+  async function refreshLeaderboard({ syncLocal = false } = {}) {
     if (!community || typeof community.fetchBakeryLeaderboard !== 'function') {
       renderLeaderboard(myBest > 0 ? [{ playerName: 'ฉัน', bestScore: myBest, isSelf: true }] : []);
       return;
     }
     try {
-      const res = await community.fetchBakeryLeaderboard({ limit: 5 });
+      let res = await community.fetchBakeryLeaderboard({ limit: 5 });
       if (res) {
         myBest = Math.max(myBest, Number(res.myBest) || 0);
+        if (syncLocal && res.source === 'supabase' && myBest > 0 && typeof community.submitBakeryScore === 'function') {
+          try {
+            const saved = await community.submitBakeryScore(myBest);
+            if (saved && saved.bestScore > myBest) myBest = saved.bestScore;
+            if (saved && saved.uploaded) {
+              const updated = await community.fetchBakeryLeaderboard({ limit: 5 });
+              if (updated) {
+                res = updated;
+                myBest = Math.max(myBest, Number(res.myBest) || 0);
+              }
+            }
+          } catch { /* silent fallback */ }
+        }
         renderLeaderboard(res.leaderboard || []);
         syncHud();
       }
@@ -415,14 +438,21 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
       }
     }
     if (statusEl) {
-      statusEl.textContent = lastWasNewBest ? `สถิติใหม่! ${score} คะแนน 🎉` : `หมดเวลา! ได้ ${score} คะแนน`;
+      if (lastWasNewBest) {
+        statusEl.textContent = `สถิติใหม่! ${score} คะแนน 🎉`;
+      } else if (hearts <= 0) {
+        statusEl.textContent = `หัวใจหมด! ได้ ${score} คะแนน`;
+      } else {
+        statusEl.textContent = `หมดเวลา! ได้ ${score} คะแนน`;
+      }
       statusEl.hidden = false;
     }
     if (audio && typeof audio.play === 'function') audio.play(lastWasNewBest ? 'decorate' : 'chime');
     syncHud();
-    if (community && typeof community.submitBakeryScore === 'function' && score > 0) {
+    const scoreToSync = Math.max(score, myBest);
+    if (community && typeof community.submitBakeryScore === 'function' && scoreToSync > 0) {
       try {
-        const saved = await community.submitBakeryScore(score);
+        const saved = await community.submitBakeryScore(scoreToSync);
         if (saved && saved.bestScore > myBest) myBest = saved.bestScore;
       } catch {
         writeLocalBest(myBest);
@@ -435,8 +465,12 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
   function startRound() {
     state = 'playing';
     timeLeft = ROUND_SECONDS;
+    hearts = MAX_HEARTS;
     score = 0;
     combo = 0;
+    lockUntil = 0;
+    lastInputAt = 0;
+    lockedUi = false;
     shakeTimer = 0;
     lastWasNewBest = false;
     popups = [];
@@ -449,14 +483,27 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
 
   function handleServe(menuId) {
     if (state !== 'playing') return;
-    const target = order.find((item) => !item.served && item.id === menuId);
-    if (!target) {
-      // Wrong item: reset combo + gentle shake, keep playing
+    const now = performance.now();
+    if (now < lockUntil || (now - lastInputAt) < INPUT_COOLDOWN_MS) return;
+    lastInputAt = now;
+
+    const nextIdx = order.findIndex((item) => !item.served);
+    if (nextIdx < 0) return;
+    const target = order[nextIdx];
+    if (target.id !== menuId) {
+      // Strict sequence: wrong item deducts 1 heart, resets combo, shakes, and locks buttons for 600ms
+      hearts = Math.max(0, hearts - 1);
       combo = 0;
       shakeTimer = 0.28;
-      addPopup(GAME_W / 2, 162, 'ผิดเมนู!', '#ff8aa0');
+      lockUntil = now + PENALTY_LOCK_MS;
+      lockedUi = true;
+      addPopup(GAME_W / 2, 162, 'ผิดออเดอร์!', '#ff8aa0');
       if (audio && typeof audio.play === 'function') audio.play('hit');
-      syncHud();
+      if (hearts <= 0) {
+        finishRound();
+      } else {
+        syncHud();
+      }
       return;
     }
     target.served = true;
@@ -480,6 +527,9 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
     clock += dt;
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
     if (customerEnter > 0) customerEnter = Math.max(0, customerEnter - dt * 5);
+    if (lockedUi && performance.now() >= lockUntil) {
+      syncHud();
+    }
 
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i];
@@ -550,8 +600,29 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
       g.fillRect(GAME_W / 2 - 3, bubY + bubH, 6, 6);
 
       const startX = GAME_W / 2 - ((order.length - 1) * slotW) / 2;
+      const nextIdx = order.findIndex((item) => !item.served);
       order.forEach((item, idx) => {
-        drawMenuIcon(g, item.id, startX + idx * slotW, bubY + 23, item.served);
+        const ix = Math.round(startX + idx * slotW);
+        if (idx === nextIdx) {
+          // Golden frame highlighting the exact next required item (left-to-right strict sequence)
+          const pulse = Math.sin(clock * 10) > 0 ? '#ffd35a' : '#ffae2b';
+          g.fillStyle = 'rgba(255, 224, 110, 0.28)';
+          g.fillRect(ix - 17, bubY + 4, 34, 36);
+          g.strokeStyle = pulse;
+          g.lineWidth = 2.5;
+          g.strokeRect(ix - 17, bubY + 4, 34, 36);
+          // Small downward golden pointer arrow above the bubble slot
+          const ay = bubY - 8 + Math.round(Math.sin(clock * 10) * 1.5);
+          g.fillStyle = PAL.outline;
+          g.fillRect(ix - 5, ay - 2, 10, 4);
+          g.fillRect(ix - 3, ay + 2, 6, 3);
+          g.fillRect(ix - 1, ay + 5, 2, 2);
+          g.fillStyle = '#ffd35a';
+          g.fillRect(ix - 4, ay - 1, 8, 2);
+          g.fillRect(ix - 2, ay + 1, 4, 2);
+          g.fillRect(ix - 1, ay + 3, 2, 2);
+        }
+        drawMenuIcon(g, item.id, ix, bubY + 23, item.served);
       });
     }
 
@@ -598,11 +669,11 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
         g.fillStyle = '#ffffff';
         fillCenteredText(g, '☕ โกโก้ร้อน  ·  🍪 คุกกี้ขิง  ·  🧁 คัพเค้ก', GAME_W / 2, 142, maxTextW);
         g.fillStyle = '#9ff5ff';
-        fillCenteredText(g, 'กด "เริ่มเกม" เพื่อรับออเดอร์แรกเลย!', GAME_W / 2, 170, maxTextW);
+        fillCenteredText(g, 'เสิร์ฟตามลำดับซ้าย → ขวา · มีหัวใจ 3 ดวง', GAME_W / 2, 170, maxTextW);
       } else {
         g.font = '800 20px system-ui, -apple-system, sans-serif';
         g.fillStyle = '#fff1b4';
-        fillCenteredText(g, `หมดเวลา! คะแนน: ${score}`, GAME_W / 2, 112, maxTextW);
+        fillCenteredText(g, hearts <= 0 ? `หัวใจหมด! คะแนน: ${score}` : `หมดเวลา! คะแนน: ${score}`, GAME_W / 2, 112, maxTextW);
         g.font = '700 15px system-ui, -apple-system, sans-serif';
         g.fillStyle = lastWasNewBest ? '#ffd35a' : '#e8f0ff';
         fillCenteredText(g, lastWasNewBest ? 'สถิติใหม่! 🎉' : `สถิติสูงสุดของฉัน: ${myBest}`, GAME_W / 2, 146, maxTextW);
@@ -640,15 +711,19 @@ export function createBakeryModal(root, scene, { community = null, audio = null,
     myBest = readLocalBest();
     state = 'idle';
     timeLeft = ROUND_SECONDS;
+    hearts = MAX_HEARTS;
     score = 0;
     combo = 0;
+    lockUntil = 0;
+    lastInputAt = 0;
+    lockedUi = false;
     order = [];
     popups = [];
     particles = [];
     if (statusEl) statusEl.hidden = true;
     syncHud();
     modal.open();
-    refreshLeaderboard();
+    refreshLeaderboard({ syncLocal: true });
     lastTs = 0;
     if (rafId === null) rafId = requestAnimationFrame(loop);
   }

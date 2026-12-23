@@ -612,6 +612,8 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   let minigameTableMissing = false;
   let stackTableMissing = false;
   let bakeryTableMissing = false;
+  let bakeryTableMissingAt = 0;
+  let lastSyncedBakeryScore = 0;
   let mockPlayers = MOCK_VISITORS.map((v) => ({ ...v, look: { ...v.look } }));
   let mockBoard = null;
   let mockWishes = null;
@@ -1417,6 +1419,9 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     }
   }
 
+  const BAKERY_RETRY_MS = 15000;
+  const shouldSkipBakeryTable = () => bakeryTableMissing && (Date.now() - bakeryTableMissingAt < BAKERY_RETRY_MS);
+
   async function fetchBakeryLeaderboard({ limit = 5 } = {}) {
     const localBest = readLocalBestBakeryScore();
     const selfName = censorText(sanitizeName(storage.name)) || 'Little Star';
@@ -1452,7 +1457,7 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       };
     }
 
-    if (mode !== 'supabase' || !client || bakeryTableMissing) {
+    if (mode !== 'supabase' || !client || shouldSkipBakeryTable()) {
       return localOnly();
     }
 
@@ -1462,13 +1467,17 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
         `bakery_scores?select=player_id,player_name,best_score,updated_at&order=best_score.desc,updated_at.asc&limit=${limit}`,
         { auth: false },
       );
+      bakeryTableMissing = false;
       if (!Array.isArray(rows)) return localOnly();
       let remoteSelfBest = 0;
       const leaderboard = rows.map((r) => {
         const pid = String(r.player_id || '');
         const bestScore = Math.max(0, Math.floor(Number(r.best_score) || 0));
         const isSelf = Boolean(selfId && pid === selfId);
-        if (isSelf) remoteSelfBest = Math.max(remoteSelfBest, bestScore);
+        if (isSelf) {
+          remoteSelfBest = Math.max(remoteSelfBest, bestScore);
+          lastSyncedBakeryScore = Math.max(lastSyncedBakeryScore, bestScore);
+        }
         return {
           playerId: pid,
           playerName: censorText(sanitizeName(r.player_name)) || 'Little Star',
@@ -1478,7 +1487,10 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
       });
       return { leaderboard, myBest: Math.max(localBest, remoteSelfBest), source: 'supabase' };
     } catch (err) {
-      if (isMissingTableError(err)) bakeryTableMissing = true;
+      if (isMissingTableError(err)) {
+        bakeryTableMissing = true;
+        bakeryTableMissingAt = Date.now();
+      }
       return localOnly();
     }
   }
@@ -1486,48 +1498,91 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
   async function submitBakeryScore(rawScore) {
     const score = Math.max(0, Math.floor(Number(rawScore) || 0));
     const prevBest = readLocalBestBakeryScore();
-    if (score <= prevBest) {
-      return { ok: true, isNewBest: false, bestScore: prevBest, source: 'unchanged' };
-    }
+    const isNewBest = score > prevBest;
+    const targetScore = Math.max(prevBest, score);
     const cleanName = censorText(sanitizeName(storage.name)) || 'Little Star';
-    writeLocalBestBakeryScore(score, cleanName);
+    if (isNewBest) {
+      writeLocalBestBakeryScore(targetScore, cleanName);
+    }
+    if (targetScore <= 0) {
+      return { ok: true, isNewBest: false, bestScore: 0, uploaded: false, source: 'unchanged' };
+    }
 
     if (mode === 'mock') {
       const rows = ensureMockBakeryScores();
       const idx = rows.findIndex((r) => r.player_id === 'mock-self');
-      const entry = {
-        player_id: 'mock-self',
-        player_name: cleanName,
-        best_score: score,
-        updated_at: new Date().toISOString(),
-      };
-      if (idx >= 0) rows[idx] = entry;
-      else rows.push(entry);
-      return { ok: true, isNewBest: true, bestScore: score, source: 'mock' };
+      const prevMock = idx >= 0 ? Math.max(0, Math.floor(Number(rows[idx].best_score) || 0)) : 0;
+      if (targetScore > prevMock) {
+        const entry = {
+          player_id: 'mock-self',
+          player_name: cleanName,
+          best_score: targetScore,
+          updated_at: new Date().toISOString(),
+        };
+        if (idx >= 0) rows[idx] = entry;
+        else rows.push(entry);
+        return { ok: true, isNewBest, bestScore: targetScore, uploaded: true, source: 'mock' };
+      }
+      return { ok: true, isNewBest: false, bestScore: prevMock, uploaded: false, source: 'mock' };
     }
 
-    if (mode !== 'supabase' || !client || bakeryTableMissing) {
-      return { ok: true, isNewBest: true, bestScore: score, source: 'local' };
+    if (mode !== 'supabase' || !client || shouldSkipBakeryTable()) {
+      return { ok: true, isNewBest, bestScore: targetScore, uploaded: false, source: 'local' };
+    }
+
+    if (!isNewBest && targetScore <= lastSyncedBakeryScore) {
+      return { ok: true, isNewBest: false, bestScore: targetScore, uploaded: false, source: 'unchanged' };
     }
 
     try {
       await client.ensureSession();
       const uid = client.userId;
-      if (!uid) return { ok: true, isNewBest: true, bestScore: score, source: 'local' };
-      await client.rest('bakery_scores?on_conflict=player_id', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: {
-          player_id: uid,
-          player_name: cleanName,
-          best_score: score,
-          updated_at: new Date().toISOString(),
-        },
+      if (!uid) return { ok: true, isNewBest, bestScore: targetScore, uploaded: false, source: 'local' };
+
+      // Check existing remote score so pre-007 local scores sync without downgrading a higher remote score.
+      const existing = await client.rest(
+        `bakery_scores?select=best_score&player_id=eq.${encodeURIComponent(uid)}&limit=1`,
+        { auth: false },
+      ).catch((err) => {
+        if (isMissingTableError(err)) throw err;
+        return null;
       });
-      return { ok: true, isNewBest: true, bestScore: score, source: 'supabase' };
+      if (existing === null && !isNewBest) {
+        return { ok: true, isNewBest: false, bestScore: targetScore, uploaded: false, source: 'local' };
+      }
+      const remoteBest = Array.isArray(existing) && existing[0]
+        ? Math.max(0, Math.floor(Number(existing[0].best_score) || 0))
+        : 0;
+      if (remoteBest > targetScore) {
+        lastSyncedBakeryScore = remoteBest;
+        writeLocalBestBakeryScore(remoteBest, cleanName);
+        bakeryTableMissing = false;
+        return { ok: true, isNewBest: false, bestScore: remoteBest, uploaded: false, source: 'supabase' };
+      }
+      if (targetScore > remoteBest) {
+        await client.rest('bakery_scores?on_conflict=player_id', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: {
+            player_id: uid,
+            player_name: cleanName,
+            best_score: targetScore,
+            updated_at: new Date().toISOString(),
+          },
+        });
+        lastSyncedBakeryScore = targetScore;
+        bakeryTableMissing = false;
+        return { ok: true, isNewBest, bestScore: targetScore, uploaded: true, source: 'supabase' };
+      }
+      lastSyncedBakeryScore = remoteBest;
+      bakeryTableMissing = false;
+      return { ok: true, isNewBest: false, bestScore: targetScore, uploaded: false, source: 'supabase' };
     } catch (err) {
-      if (isMissingTableError(err)) bakeryTableMissing = true;
-      return { ok: true, isNewBest: true, bestScore: score, source: 'local' };
+      if (isMissingTableError(err)) {
+        bakeryTableMissing = true;
+        bakeryTableMissingAt = Date.now();
+      }
+      return { ok: true, isNewBest, bestScore: targetScore, uploaded: false, source: 'local' };
     }
   }
 

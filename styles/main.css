@@ -3731,10 +3731,11 @@ html, body {
   width: 100%;
   max-width: 340px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font: 700 13px/1.2 system-ui, -apple-system, sans-serif;
+  gap: 5px;
+  font: 700 12.5px/1.2 system-ui, -apple-system, sans-serif;
   color: #fff8e6;
 }
 .bk-combo-pill {

@@ -3966,3 +3966,379 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   #festive-countdown.is-celebration { animation: none; }
 }
+
+/* v0.16.6: Village Hall of Fame (#btn-leaderboard & #leaderboard-modal) */
+.lb-pill {
+  min-width: 38px;
+  justify-content: center;
+  padding: 5px 9px;
+  border-color: rgba(255, 211, 90, 0.8);
+}
+.lb-pill-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+@media (max-width: 720px) {
+  #festive-countdown {
+    max-width: calc(100vw - 224px);
+  }
+}
+@media (max-width: 400px) {
+  #festive-countdown {
+    max-width: calc(100vw - 212px);
+  }
+}
+
+#leaderboard-modal { z-index: 12; }
+.lb-window {
+  width: min(760px, 100%);
+  max-width: 760px;
+  max-height: min(90vh, 720px);
+  max-height: min(90dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #1b224f 0%, #101538 100%);
+  border: 4px solid #6b4328;
+  box-shadow:
+    inset 0 0 0 2px #ffd35a,
+    0 0 0 3px #2b1810,
+    0 12px 32px rgba(4, 7, 24, 0.65);
+  color: #fff8e6;
+  font-family: system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+}
+.lb-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid rgba(255, 211, 90, 0.28);
+}
+.lb-header h2 {
+  margin: 0;
+  font: 800 18px/1.25 system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+  color: #fff1b4;
+  text-shadow: 0 2px 0 rgba(6, 10, 34, 0.8);
+}
+.lb-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.lb-refresh-btn {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+.lb-refresh-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.lb-refresh-btn.is-loading {
+  animation: lbSpin 0.9s linear infinite;
+}
+@keyframes lbSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.lb-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.lb-tabs::-webkit-scrollbar { display: none; }
+.lb-tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: 700 13px/1.2 system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+  color: #e6ddf8;
+  background: rgba(12, 18, 48, 0.72);
+  border: 1.5px solid rgba(255, 211, 90, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lb-tab:hover {
+  border-color: rgba(255, 211, 90, 0.75);
+}
+.lb-tab.is-active {
+  color: #241639;
+  background: linear-gradient(180deg, #ffe58a 0%, #ffd35a 100%);
+  border-color: #fff6cf;
+  box-shadow: 0 2px 0 #7a5214;
+}
+.lb-tab:focus-visible {
+  outline: 3px solid #fff1b4;
+  outline-offset: 2px;
+}
+
+.lb-status {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  border-radius: 8px;
+  color: #fff1b4;
+  background: rgba(10, 16, 44, 0.75);
+  border: 1px solid rgba(255, 211, 90, 0.4);
+  flex-shrink: 0;
+}
+.lb-status.warn {
+  color: #ffd7c2;
+  border-color: rgba(255, 148, 102, 0.55);
+}
+.lb-status.info {
+  color: #cfe8ff;
+  border-color: rgba(128, 198, 255, 0.45);
+}
+.lb-status[hidden] { display: none; }
+
+.lb-scroll {
+  margin-top: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lb-section-title {
+  margin: 0;
+  font: 800 14.5px/1.25 system-ui, -apple-system, 'Noto Sans Thai', sans-serif;
+  color: #ffd35a;
+}
+
+.lb-champions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.lb-champ-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: rgba(13, 19, 54, 0.85);
+  border: 2px solid rgba(255, 211, 90, 0.5);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+.lb-champ-card.is-empty {
+  border-color: rgba(180, 175, 210, 0.35);
+}
+.lb-champ-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff1b4;
+}
+.lb-champ-icon {
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.lb-champ-game {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-champ-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.lb-champ-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-champ-name.is-empty {
+  color: #b7b3d6;
+  font-weight: 700;
+  font-size: 13px;
+}
+.lb-champ-score {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffd35a;
+  font-variant-numeric: tabular-nums;
+}
+.lb-champ-score.is-empty {
+  color: #9693ba;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+.memory-window .lb-champ-btn {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lb-table {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(14, 20, 56, 0.78);
+  border: 1.5px solid rgba(255, 211, 90, 0.25);
+  border-radius: 9px;
+  font-size: 13.5px;
+  color: #fff8e6;
+}
+.lb-row.is-top-1 {
+  background: linear-gradient(90deg, rgba(255, 211, 90, 0.24) 0%, rgba(14, 20, 56, 0.9) 100%);
+  border-color: rgba(255, 211, 90, 0.85);
+}
+.lb-row.is-top-2 {
+  background: linear-gradient(90deg, rgba(210, 224, 255, 0.16) 0%, rgba(14, 20, 56, 0.88) 100%);
+  border-color: rgba(210, 224, 255, 0.55);
+}
+.lb-row.is-top-3 {
+  background: linear-gradient(90deg, rgba(235, 160, 100, 0.16) 0%, rgba(14, 20, 56, 0.88) 100%);
+  border-color: rgba(235, 160, 100, 0.55);
+}
+.lb-row.is-self {
+  border-color: #ffe37a;
+  box-shadow: 0 0 0 1px rgba(255, 227, 122, 0.45);
+}
+.lb-rank {
+  min-width: 30px;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.lb-name-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.lb-you-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #241639;
+  background: #ffd35a;
+}
+.lb-game-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.lb-game-badge {
+  font-size: 13px;
+  line-height: 1;
+}
+.lb-pts {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffd35a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lb-empty {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #c7c3e6;
+  background: rgba(12, 18, 48, 0.55);
+  border: 1.5px dashed rgba(255, 211, 90, 0.3);
+  border-radius: 10px;
+}
+.lb-points-note {
+  margin: 4px 0 2px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cfcbe8;
+}
+.lb-cta-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
+.memory-window .lb-cta-btn {
+  min-height: 40px;
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .lb-window {
+    max-height: 92dvh;
+    padding: 12px;
+  }
+  .lb-header h2 {
+    font-size: 16px;
+  }
+  .lb-champions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lb-row {
+    padding: 7px 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .lb-game-badges {
+    gap: 2px;
+  }
+  .lb-game-badge {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-refresh-btn.is-loading { animation: none; }
+}
+

@@ -1863,6 +1863,102 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     }
   }
 
+  const ALL_LEADERBOARD_GAMES = [
+    { id: 'minigame', table: 'minigame_scores', scoreCol: 'best_score', maxVal: Infinity },
+    { id: 'bakery', table: 'bakery_scores', scoreCol: 'best_score', maxVal: Infinity },
+    { id: 'stack', table: 'stack_scores', scoreCol: 'best_floors', maxVal: 999 },
+    { id: 'flappy', table: 'flappy_scores', scoreCol: 'best_score', maxVal: 99999 },
+  ];
+
+  async function fetchGameBoardReadOnly(def, limit, selfId) {
+    if (mode === 'mock') {
+      const sourceRows = def.id === 'minigame'
+        ? ensureMockMinigameScores()
+        : def.id === 'bakery'
+          ? ensureMockBakeryScores()
+          : def.id === 'stack'
+            ? ensureMockStackScores()
+            : ensureMockFlappyScores();
+      const sorted = sourceRows.slice().sort((a, b) => (
+        (Number(b[def.scoreCol]) || 0) - (Number(a[def.scoreCol]) || 0)
+        || String(a.updated_at || '').localeCompare(String(b.updated_at || ''))
+      ));
+      const rows = sorted.slice(0, limit).map((r, idx) => {
+        const pid = String(r.player_id || '');
+        const rawScore = Math.max(0, Math.floor(Number(r[def.scoreCol]) || 0));
+        const score = Number.isFinite(def.maxVal) ? Math.min(def.maxVal, rawScore) : rawScore;
+        const rank = idx + 1;
+        return {
+          playerId: pid,
+          playerName: censorText(sanitizeName(r.player_name)) || 'Little Star',
+          score,
+          updatedAt: typeof r.updated_at === 'string' ? r.updated_at : '',
+          rank,
+          points: pointsForRank(rank),
+          isSelf: Boolean(selfId && pid === selfId),
+        };
+      });
+      return { rows, source: 'mock' };
+    }
+
+    if (mode !== 'supabase' || !client) {
+      return { rows: [], source: 'offline' };
+    }
+
+    const rawRows = await client.rest(
+      `${def.table}?select=player_id,player_name,${def.scoreCol},updated_at&order=${def.scoreCol}.desc,updated_at.asc&limit=${limit}`,
+      { auth: false },
+    );
+    if (!Array.isArray(rawRows)) return { rows: [], source: 'offline' };
+
+    const rows = rawRows.slice(0, limit).map((r, idx) => {
+      const pid = String(r.player_id || '');
+      const rawScore = Math.max(0, Math.floor(Number(r[def.scoreCol]) || 0));
+      const score = Number.isFinite(def.maxVal) ? Math.min(def.maxVal, rawScore) : rawScore;
+      const rank = idx + 1;
+      return {
+        playerId: pid,
+        playerName: censorText(sanitizeName(r.player_name)) || 'Little Star',
+        score,
+        updatedAt: typeof r.updated_at === 'string' ? r.updated_at : '',
+        rank,
+        points: pointsForRank(rank),
+        isSelf: Boolean(selfId && pid === selfId),
+      };
+    });
+    return { rows, source: 'supabase' };
+  }
+
+  async function fetchAllLeaderboards({ limit = 10 } = {}) {
+    const safeLimit = Math.max(1, Math.min(50, Math.floor(Number(limit) || 10)));
+    const selfId = mode === 'mock' ? 'mock-self' : (client ? client.userId : null);
+    const fetchedAt = new Date().toISOString();
+
+    const settled = await Promise.allSettled(
+      ALL_LEADERBOARD_GAMES.map((def) => fetchGameBoardReadOnly(def, safeLimit, selfId)),
+    );
+
+    const games = { minigame: [], bakery: [], stack: [], flappy: [] };
+    let hasSupabase = false;
+    let hasMock = false;
+
+    ALL_LEADERBOARD_GAMES.forEach((def, idx) => {
+      const res = settled[idx];
+      if (res.status === 'fulfilled' && res.value) {
+        games[def.id] = Array.isArray(res.value.rows) ? res.value.rows : [];
+        if (res.value.source === 'supabase') hasSupabase = true;
+        else if (res.value.source === 'mock') hasMock = true;
+      } else {
+        games[def.id] = [];
+      }
+    });
+
+    const overall = computeOverallRanking(games, { selfId, limit: safeLimit });
+    const source = hasMock ? 'mock' : (hasSupabase ? 'supabase' : 'offline');
+
+    return { games, overall, selfId, source, fetchedAt };
+  }
+
   function enableMock(customVisitors = null) {
     mode = 'mock';
     if (Array.isArray(customVisitors)) mockPlayers = customVisitors;
@@ -1900,6 +1996,93 @@ export function createCommunityService({ storage, defaultLook, configOverride = 
     submitBakeryScore,
     fetchFlappyLeaderboard,
     submitFlappyScore,
+    fetchAllLeaderboards,
     enableMock,
   };
 }
+
+export function pointsForRank(rank) {
+  const r = Math.floor(Number(rank) || 0);
+  if (r === 1) return 10;
+  if (r === 2) return 7;
+  if (r === 3) return 5;
+  if (r === 4) return 3;
+  if (r === 5) return 2;
+  if (r >= 6 && r <= 10) return 1;
+  return 0;
+}
+
+export function computeOverallRanking(games, { selfId = null, limit = 10 } = {}) {
+  const order = ['minigame', 'bakery', 'stack', 'flappy'];
+  const map = new Map();
+
+  for (const gameId of order) {
+    const list = games && Array.isArray(games[gameId]) ? games[gameId] : [];
+    for (let i = 0; i < list.length; i++) {
+      const row = list[i];
+      if (!row) continue;
+      const pid = String(row.playerId || row.player_id || '').trim();
+      if (!pid) continue;
+      const rank = Math.max(1, Math.floor(Number(row.rank) || (i + 1)));
+      const pts = pointsForRank(rank);
+      if (pts <= 0) continue;
+
+      const updatedAt = typeof row.updatedAt === 'string'
+        ? row.updatedAt
+        : (typeof row.updated_at === 'string' ? row.updated_at : '');
+      const updatedMs = updatedAt ? Date.parse(updatedAt) : NaN;
+      const safeMs = Number.isFinite(updatedMs) ? updatedMs : -1;
+      const name = String(row.playerName || row.player_name || '').trim() || 'Little Star';
+      const score = Math.max(0, Math.floor(Number(row.score ?? row.bestScore ?? row.bestFloors ?? row.best_score ?? row.best_floors) || 0));
+
+      let agg = map.get(pid);
+      if (!agg) {
+        agg = {
+          playerId: pid,
+          playerName: name,
+          totalPoints: 0,
+          gamesCount: 0,
+          bestRank: rank,
+          latestUpdatedAt: updatedAt,
+          latestMs: safeMs,
+          games: [],
+          isSelf: Boolean(selfId && pid === selfId) || Boolean(row.isSelf),
+        };
+        map.set(pid, agg);
+      } else {
+        if (safeMs > agg.latestMs || (safeMs === agg.latestMs && updatedAt > agg.latestUpdatedAt)) {
+          agg.playerName = name;
+          agg.latestUpdatedAt = updatedAt;
+          agg.latestMs = safeMs;
+        }
+        if (rank < agg.bestRank) agg.bestRank = rank;
+        if (Boolean(selfId && pid === selfId) || Boolean(row.isSelf)) agg.isSelf = true;
+      }
+
+      agg.totalPoints += pts;
+      agg.gamesCount += 1;
+      agg.games.push({ gameId, rank, score, points: pts, updatedAt });
+    }
+  }
+
+  const ranked = Array.from(map.values()).sort((a, b) => (
+    (b.totalPoints - a.totalPoints)
+    || (b.gamesCount - a.gamesCount)
+    || (a.bestRank - b.bestRank)
+    || (b.latestMs - a.latestMs)
+    || b.latestUpdatedAt.localeCompare(a.latestUpdatedAt)
+  ));
+
+  return ranked.slice(0, Math.max(1, Math.floor(Number(limit) || 10))).map((entry, idx) => ({
+    rank: idx + 1,
+    playerId: entry.playerId,
+    playerName: entry.playerName,
+    totalPoints: entry.totalPoints,
+    gamesCount: entry.gamesCount,
+    bestRank: entry.bestRank,
+    latestUpdatedAt: entry.latestUpdatedAt,
+    games: entry.games,
+    isSelf: entry.isSelf,
+  }));
+}
+

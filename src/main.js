@@ -35,6 +35,7 @@ import { createMinigameModal } from './ui/minigame-modal.js';
 import { createBakeryModal } from './ui/bakery-modal.js';
 import { createStackModal } from './ui/stack-modal.js';
 import { createFlappyModal } from './ui/flappy-modal.js';
+import { createLeaderboardModal } from './ui/leaderboard-modal.js';
 import { createPipGuide } from './ui/pip-guide.js';
 import { paintIcon } from './art/card-art.js';
 import { exportMemoryCardPng } from './art/memory-card.js';
@@ -534,12 +535,24 @@ function start() {
     onOpenFlappy: () => flappyModal.open(),
   });
 
+  const leaderboardModal = createLeaderboardModal(document.getElementById('leaderboard-modal'), {
+    community,
+    button: document.getElementById('btn-leaderboard'),
+    canOpen: () => !windowOpen() && !bedroom.isOpen,
+    onOpenGame(gameId) {
+      if (gameId === 'minigame') minigameModal.open();
+      else if (gameId === 'bakery') bakeryModal.open();
+      else if (gameId === 'stack') stackModal.open();
+      else if (gameId === 'flappy') flappyModal.open();
+    },
+  });
+
   // True while a window lies over the village (the bedroom is handled apart).
   const windowOpen = () => memoryBoard.isOpen || closeup.isOpen || treeDecorator.isOpen
     || shareModal.isOpen || snowmanBuilder.isOpen || profileCard.isOpen || visitorPanel.isOpen
     || nameModal.isOpen || noticeModal.isOpen || gallery.isOpen || photoMode.isBlockingCamera
     || wishLetter.isOpen || fortuneModal.isOpen || minigameModal.isOpen || bakeryModal.isOpen
-    || stackModal.isOpen || flappyModal.isOpen || pipGuide.isOpen;
+    || stackModal.isOpen || flappyModal.isOpen || pipGuide.isOpen || leaderboardModal.isOpen;
   // What each activity point does. The first listed object also carries the badge.
   const actions = {
     tree: () => treeDecorator.open(),
@@ -901,7 +914,7 @@ function start() {
   // Handle for debugging and for tests.
   window.wonderland = {
     camera, scene, memoryBoard, bedroom, closeup, treeDecorator, shareModal, snowmanBuilder, profileCard,
-    wishLetter, fortuneModal, minigameModal, bakeryModal, stackModal, flappyModal, pipGuide,
+    wishLetter, fortuneModal, minigameModal, bakeryModal, stackModal, flappyModal, pipGuide, leaderboardModal,
     visitorPanel, visitors: scene.visitors, encounters, audio, nameModal, noticeModal, photoMode,
     gallery, storage, photos, treeStorage, snowmanStorage, community, events, walker, guide,
     badges: effects.badges.spots, visitSpots, marks: () => effects.badges.marked,

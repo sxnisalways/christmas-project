@@ -10,6 +10,9 @@ export const BAKERY_BEST_KEY = 'cw.v1.bakery_best';
 const GAME_W = 320;
 const GAME_H = 270;
 const ROUND_SECONDS = 20;
+const MAX_HEARTS = 3;
+const INPUT_COOLDOWN_MS = 120;
+const PENALTY_LOCK_MS = 600;
 
 const MENU_ITEMS = [
   { id: 'cocoa', label: 'โกโก้ร้อน' },

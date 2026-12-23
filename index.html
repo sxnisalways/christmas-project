@@ -24,7 +24,7 @@
   <meta name="twitter:description" content="แวะมาเดินเล่นในหมู่บ้านหิมะคริสต์มาสด้วยกัน! แต่งตัว ตกแต่งต้นคริสต์มาส ชมแสงเหนือ และแชร์ความทรงจำ">
   <meta name="twitter:image" content="https://christmas-project-eight.vercel.app/og-preview.png">
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles/main.css?v=0.16.0">
+  <link rel="stylesheet" href="styles/main.css?v=0.16.1">
 </head>
 <body>
   <main id="stage">
@@ -705,10 +705,13 @@
           </div>
         </div>
         <div class="bk-side-col">
-          <div class="bk-best-card">
-            <h3 class="bk-best-label">สถิติร้าน Bakery</h3>
-            <p class="bk-best" data-bk-best>สถิติสูงสุดของฉัน: 0 คะแนน</p>
+          <div class="mg-board-card">
+            <h3 class="mg-board-title">อันดับหมู่บ้าน</h3>
+            <ol class="mg-leaderboard" data-bk-leaderboard>
+              <li class="mg-lb-empty">กำลังโหลดอันดับ...</li>
+            </ol>
           </div>
+          <p class="mg-best" data-bk-best>สถิติสูงสุดของฉัน: 0 คะแนน</p>
           <p class="mg-status" data-bk-status aria-live="polite" hidden></p>
           <button type="button" class="dialog-btn gold mg-start-btn" data-bk-start>เริ่มเกม</button>
           <p class="mg-hint">แตะเมนูให้ตรงออเดอร์ชาวบ้านให้ไวที่สุด!<br>คีย์บอร์ด: 1 โกโก้ร้อน · 2 คุกกี้ขิง · 3 คัพเค้ก</p>
@@ -788,6 +791,6 @@
   <p id="error" role="alert" hidden></p>
   <noscript>Christmas Wonderland needs JavaScript.</noscript>
 
-  <script type="module" src="src/main.js?v=0.16.0"></script>
+  <script type="module" src="src/main.js?v=0.16.1"></script>
 </body>
 </html>

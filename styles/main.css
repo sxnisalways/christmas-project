@@ -3706,7 +3706,7 @@ html, body {
 #bakery-modal { z-index: 12; }
 .bk-window {
   max-width: 720px;
-  max-height: min(94vh, 620px);
+  max-height: min(94vh, 660px);
 }
 .bk-window header h2 {
   align-items: center;
@@ -3715,7 +3715,7 @@ html, body {
 }
 .bk-body {
   display: grid;
-  grid-template-columns: minmax(250px, 56%) minmax(0, 44%);
+  grid-template-columns: minmax(250px, 54%) minmax(0, 46%);
   gap: 14px;
   margin-top: 10px;
   min-height: 0;
@@ -3800,7 +3800,7 @@ html, body {
 .bk-side-col {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   min-width: 0;
 }

@@ -250,7 +250,7 @@ function drawCounter(g) {
   }
 }
 
-export function createBakeryModal(root, scene, { audio = null, onGameOver = null } = {}) {
+export function createBakeryModal(root, scene, { community = null, audio = null, onGameOver = null } = {}) {
   if (!root) {
     return { open() {}, close() {}, get isOpen() { return false; } };
   }
@@ -259,6 +259,7 @@ export function createBakeryModal(root, scene, { audio = null, onGameOver = null
   const timeHud = root.querySelector('[data-bk-time]');
   const comboHud = root.querySelector('[data-bk-combo]');
   const bestEl = root.querySelector('[data-bk-best]');
+  const boardEl = root.querySelector('[data-bk-leaderboard]');
   const statusEl = root.querySelector('[data-bk-status]');
   const startBtn = root.querySelector('[data-bk-start]');
   const serveBtns = Array.from(root.querySelectorAll('[data-bk-serve]'));
@@ -358,12 +359,60 @@ export function createBakeryModal(root, scene, { audio = null, onGameOver = null
     for (const btn of serveBtns) btn.disabled = state !== 'playing';
   }
 
-  function finishRound() {
+  function renderLeaderboard(list) {
+    if (!boardEl) return;
+    boardEl.textContent = '';
+    if (!Array.isArray(list) || !list.length) {
+      const li = document.createElement('li');
+      li.className = 'mg-lb-empty';
+      li.textContent = 'ยังไม่มีสถิติ — เป็นคนแรกเลย!';
+      boardEl.append(li);
+      return;
+    }
+    const medals = ['🥇', '🥈', '🥉', '4', '5'];
+    list.slice(0, 5).forEach((entry, idx) => {
+      const li = document.createElement('li');
+      li.className = 'mg-lb-row';
+      if (entry.isSelf) li.classList.add('self');
+      const rank = document.createElement('span');
+      rank.className = 'mg-lb-rank';
+      rank.textContent = medals[idx] || String(idx + 1);
+      const name = document.createElement('span');
+      name.className = 'mg-lb-name';
+      name.textContent = entry.playerName || 'Little Star';
+      const pts = document.createElement('strong');
+      pts.className = 'mg-lb-pts';
+      pts.textContent = String(entry.bestScore || 0);
+      li.append(rank, name, pts);
+      boardEl.append(li);
+    });
+  }
+
+  async function refreshLeaderboard() {
+    if (!community || typeof community.fetchBakeryLeaderboard !== 'function') {
+      renderLeaderboard(myBest > 0 ? [{ playerName: 'ฉัน', bestScore: myBest, isSelf: true }] : []);
+      return;
+    }
+    try {
+      const res = await community.fetchBakeryLeaderboard({ limit: 5 });
+      if (res) {
+        myBest = Math.max(myBest, Number(res.myBest) || 0);
+        renderLeaderboard(res.leaderboard || []);
+        syncHud();
+      }
+    } catch {
+      renderLeaderboard(myBest > 0 ? [{ playerName: 'ฉัน', bestScore: myBest, isSelf: true }] : []);
+    }
+  }
+
+  async function finishRound() {
     state = 'over';
     lastWasNewBest = score > myBest;
     if (score > myBest) {
       myBest = score;
-      writeLocalBest(myBest);
+      if (!community || typeof community.submitBakeryScore !== 'function') {
+        writeLocalBest(myBest);
+      }
     }
     if (statusEl) {
       statusEl.textContent = lastWasNewBest ? `สถิติใหม่! ${score} คะแนน 🎉` : `หมดเวลา! ได้ ${score} คะแนน`;
@@ -371,6 +420,15 @@ export function createBakeryModal(root, scene, { audio = null, onGameOver = null
     }
     if (audio && typeof audio.play === 'function') audio.play(lastWasNewBest ? 'decorate' : 'chime');
     syncHud();
+    if (community && typeof community.submitBakeryScore === 'function' && score > 0) {
+      try {
+        const saved = await community.submitBakeryScore(score);
+        if (saved && saved.bestScore > myBest) myBest = saved.bestScore;
+      } catch {
+        writeLocalBest(myBest);
+      }
+    }
+    await refreshLeaderboard();
     if (onGameOver) onGameOver({ score, isNewBest: lastWasNewBest });
   }
 
@@ -590,6 +648,7 @@ export function createBakeryModal(root, scene, { audio = null, onGameOver = null
     if (statusEl) statusEl.hidden = true;
     syncHud();
     modal.open();
+    refreshLeaderboard();
     lastTs = 0;
     if (rafId === null) rafId = requestAnimationFrame(loop);
   }

@@ -493,6 +493,7 @@ function start() {
   });
 
   const bakeryModal = createBakeryModal(document.getElementById('bakery-modal'), scene, {
+    community,
     audio,
     onGameOver({ score = 0, isNewBest = false } = {}) {
       if (isNewBest && score > 0) {

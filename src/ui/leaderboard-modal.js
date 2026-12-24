@@ -117,6 +117,11 @@ export function createLeaderboardModal(root, { community, onOpenGame, button = n
       const head = el('div', 'lb-champ-head');
       head.appendChild(el('span', 'lb-champ-icon', meta.icon));
       head.appendChild(el('span', 'lb-champ-game', meta.shortName));
+      if (champ) {
+        const crown = el('span', 'lb-champ-crown', '👑');
+        crown.setAttribute('aria-hidden', 'true');
+        head.appendChild(crown);
+      }
       card.appendChild(head);
 
       const info = el('div', 'lb-champ-info');
@@ -129,7 +134,7 @@ export function createLeaderboardModal(root, { community, onOpenGame, button = n
       }
       card.appendChild(info);
 
-      const btn = el('button', 'dialog-btn gold lb-champ-btn', champ ? 'ท้าชิง →' : 'ประเดิมเลย →');
+      const btn = el('button', 'lb-champ-btn', champ ? 'ท้าชิง →' : 'ประเดิมเลย →');
       btn.type = 'button';
       btn.addEventListener('click', () => triggerGame(meta.id));
       card.appendChild(btn);
@@ -181,13 +186,6 @@ export function createLeaderboardModal(root, { community, onOpenGame, button = n
       section.appendChild(ol);
     }
 
-    const footer = el(
-      'p',
-      'lb-points-note',
-      'คิดแต้มจากอันดับ 4 เกม • ที่ 1 = 10 • ที่ 2 = 7 • ที่ 3 = 5 • ที่ 4 = 3 • ที่ 5 = 2 • ที่ 6–10 = 1 แต้ม',
-    );
-    section.appendChild(footer);
-
     frag.appendChild(section);
     return frag;
   }
@@ -195,8 +193,7 @@ export function createLeaderboardModal(root, { community, onOpenGame, button = n
   function renderGameTab(gameId, payload) {
     const meta = GAME_BY_ID[gameId];
     const frag = document.createDocumentFragment();
-    const section = el('section', 'lb-section');
-    section.appendChild(el('h3', 'lb-section-title', `${meta.icon} ${meta.fullName} — Top 10`));
+    const section = el('section', 'lb-section lb-section-game');
 
     const rows = payload.games && Array.isArray(payload.games[gameId]) ? payload.games[gameId] : [];
     if (!rows.length) {
@@ -221,7 +218,7 @@ export function createLeaderboardModal(root, { community, onOpenGame, button = n
     }
 
     const ctaWrap = el('div', 'lb-cta-wrap');
-    const ctaBtn = el('button', 'dialog-btn gold lb-cta-btn', 'ไปท้าชิงเกมนี้ →');
+    const ctaBtn = el('button', 'lb-cta-btn', 'ไปท้าชิงเกมนี้ →');
     ctaBtn.type = 'button';
     ctaBtn.addEventListener('click', () => triggerGame(gameId));
     ctaWrap.appendChild(ctaBtn);
